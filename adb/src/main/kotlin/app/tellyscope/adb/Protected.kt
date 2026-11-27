@@ -92,16 +92,23 @@ object Protected {
      */
     @Volatile var extra: Map<String, ProtectedReason> = emptyMap()
 
+    // Conservative local-build locks: a WebView provider or vendor audio/network service
+    // may be critical on one firmware even when another device catalog calls it optional.
+    private val LOCAL_CRITICAL = setOf("com.tcl.android.webview", "com.iplayer.android.webview",
+        "com.mediatek.support.webview", "com.mediatek.speakerservice", "com.tcl.hearaid", "com.mediatek.network")
+    private val LOCAL_ADB = Regex("(^|\\.)(adb|adbd)(\\.|$)")
+
     /**
      * [homePackages] are the device's launchers, read live; they are protected whatever their name.
      * A [userApp] (one the user installed) named like a launcher isn't: only the live lookup
      * protects it, so FLauncher can go while another launcher is Home.
      */
-    fun reason(pkg: String, homePackages: Set<String> = emptySet(), userApp: Boolean = false): ProtectedReason? {
+    fun reason(pkg: String, homePackages: Set<String> = emptySet(), userApp: Boolean = false, strictLocal: Boolean = false): ProtectedReason? {
         if (pkg in homePackages) return ProtectedReason.HOME_SCREEN
         EXACT[pkg]?.let { return it }
         if (CORE.matches(pkg) && !CORE_OK.matches(pkg)) return ProtectedReason.SYSTEM
         val lower = pkg.lowercase()
+        if (strictLocal && (lower in LOCAL_CRITICAL || LOCAL_ADB.containsMatchIn(lower))) return ProtectedReason.SYSTEM
         PATTERNS.firstOrNull { (fragment, why) -> fragment in lower && !(userApp && why == ProtectedReason.HOME_SCREEN) }?.let { return it.second }
         if (UPDATER.containsMatchIn(lower)) return ProtectedReason.UPDATES
         return extra[pkg]

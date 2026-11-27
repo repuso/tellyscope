@@ -223,7 +223,7 @@ class AdbDeviceSource(
                     else if (!wireless) r else sameTv(r, keys[host]) { keyOf(it, host) }
                 }
             },
-            findPort = { services[host]?.let { scanner().connectPort(host, it) } },
+            findPort = { if (allowsHost(host)) services[host]?.let { scanner().connectPort(host, it) } else null },
         )
         link.gate.profile.value = statsFor?.takeIf { it.first == host }?.second ?: StatsProfile.OTHER
         link.gate.paused.value = paused
@@ -329,6 +329,7 @@ class AdbDeviceSource(
         restoring -= deviceId
         if (saved.remove(deviceId) != null) persist()
         keys[deviceId]?.let { tv -> withContext(Dispatchers.IO) { lastStates.forget(tv) } }
+        if (BuildConfig.LOCAL_ONLY) keys.remove(deviceId)
     }
 
     /**
@@ -547,15 +548,15 @@ class AdbDeviceSource(
     override suspend fun apps(deviceId: String): List<AppInfo> {
         val session = session(deviceId)
         val shell = BatchedShell.appList(session)
-        val home = Actions(shell).homePackages()
-        val homeOptions = Actions(shell).homeOptions()
+        val home = Actions(shell, strictLocal = BuildConfig.LOCAL_ONLY).homePackages()
+        val homeOptions = Actions(shell, strictLocal = BuildConfig.LOCAL_ONLY).homeOptions()
         val system = Parsers.packages(shell.shell("pm list packages -s").output).map { it.name }.toSet()
         val disabled = Parsers.packages(shell.shell("pm list packages -d").output).map { it.name }.toSet()
-        val byTv = Actions(shell).disabledByTv()
+        val byTv = Actions(shell, strictLocal = BuildConfig.LOCAL_ONLY).disabledByTv()
         val userInstalled = Parsers.packages(shell.shell("pm list packages -3").output).map { it.name }.toSet()
         // Before Android 7 there's no asking which apps have an icon; the ones the user installed do.
-        val launchable = Actions(shell).launchable() ?: userInstalled
-        val tvHome = Actions(shell).tvLaunchable() ?: launchable
+        val launchable = Actions(shell, strictLocal = BuildConfig.LOCAL_ONLY).launchable() ?: userInstalled
+        val tvHome = Actions(shell, strictLocal = BuildConfig.LOCAL_ONLY).tvLaunchable() ?: launchable
         // Older pm rejects --show-versioncode and prints no packages; list again without it.
         val listed = Parsers.packages(shell.shell("pm list packages --show-versioncode").output)
             .ifEmpty { Parsers.packages(shell.shell("pm list packages").output) }
@@ -563,16 +564,16 @@ class AdbDeviceSource(
         val names = appNames.names(key(deviceId), listed, LabelHelper(session, helperDex)::describe)
         val keep = keep[key(deviceId)].orEmpty()
         // Fire OS keeps Amazon's launcher the default; a launcher whose service is on holds Home instead.
-        val held = if (fireOs(deviceId, FIRE_TV_LAUNCHER in system)) Actions(shell).fireServiceHolder(listedServiceLaunchers)?.first else null
+        val held = if (fireOs(deviceId, FIRE_TV_LAUNCHER in system)) Actions(shell, strictLocal = BuildConfig.LOCAL_ONLY).fireServiceHolder(listedServiceLaunchers)?.first else null
         // On a launcher the user added, offer the way back to the one it replaced.
         val own = homeOptions?.let { builtIns(system, disabled, it) }.orEmpty()
         val back = homeOptions?.current?.takeIf { it !in system }
             ?.let { homeBackTarget(it, book.entries(key(deviceId)), own) }
         // Only launchers at their list's version or newer are offered the service.
-        val offered = serviceLaunchers.filterTo(HashSet()) { pkg -> listed.any { it.name == pkg } && Actions(shell).mayTurnOn(pkg) }
+        val offered = serviceLaunchers.filterTo(HashSet()) { pkg -> listed.any { it.name == pkg } && Actions(shell, strictLocal = BuildConfig.LOCAL_ONLY).mayTurnOn(pkg) }
         // Its service off, the TV's own launcher may still answer Home: the row offers Turn on.
         val serviceOff = back != null && homeOptions?.current?.takeIf { it in offered }
-            ?.let { Actions(shell).homeService(it) }?.let { !Actions(shell).serviceOn(it) } == true
+            ?.let { Actions(shell, strictLocal = BuildConfig.LOCAL_ONLY).homeService(it) }?.let { !Actions(shell, strictLocal = BuildConfig.LOCAL_ONLY).serviceOn(it) } == true
         // The card stays until Got it, which notes it on the switch; the next switch shows it again.
         val note = serviceOff && back?.reverses?.let { id -> book.entries(key(deviceId)).firstOrNull { it.id == id } }
             ?.let { it.previous?.get("note") != "dismissed" } == true
@@ -592,7 +593,7 @@ class AdbDeviceSource(
                 // for a built-in launcher that is off.
                 protectedReason = when {
                     p.name in disabled -> null
-                    home != null -> Protected.reason(p.name, home, userApp = p.name in userInstalled)
+                    home != null -> Protected.reason(p.name, home, userApp = p.name in userInstalled, strictLocal = BuildConfig.LOCAL_ONLY)
                     else -> ProtectedReason.UNKNOWN_HOME
                 }?.let(::reasonText),
                 version = "",
@@ -666,7 +667,7 @@ class AdbDeviceSource(
         busy(deviceId, reread = true) { actNow(deviceId, Action.Home, packageName, null, service) }
 
     override suspend fun homeServiceOn(deviceId: String, packageName: String): Unit = busy(deviceId, reread = true) {
-        val actions = Actions(session(deviceId))
+        val actions = Actions(session(deviceId), strictLocal = BuildConfig.LOCAL_ONLY)
         val label = labels[packageName] ?: AppNames.fallback(packageName)
         val service = packageName.takeIf { actions.mayTurnOn(it) }?.let { actions.homeService(it) }
             ?: throw UiTextException(UiText(R.string.data_no_service, label))
@@ -700,13 +701,13 @@ class AdbDeviceSource(
         undoing?.let { id -> book.entries(key).firstOrNull { it.id == id } }?.let { e ->
             e.firstHomeService?.let { return firstHomeServiceOff(deviceId, packageName, it, e.previous?.get("fromService"), undoing) }
         }
-        if (action == Action.Uninstall && Actions(shell).homeOptions()?.current == packageName) return uninstallHome(deviceId, packageName)
-        val r = Actions(shell).run(AdbAction.valueOf(action.name.uppercase()), packageName)
+        if (action == Action.Uninstall && Actions(shell, strictLocal = BuildConfig.LOCAL_ONLY).homeOptions()?.current == packageName) return uninstallHome(deviceId, packageName)
+        val r = Actions(shell, strictLocal = BuildConfig.LOCAL_ONLY).run(AdbAction.valueOf(action.name.uppercase()), packageName)
         return when (r) {
             is ActionResult.Done -> {
                 // Undoing a home switch: the old launcher is on again, now make it Home again too.
                 val switch = undoing?.let { id -> book.entries(key).firstOrNull { it.id == id && it.action == Action.Home } }
-                val left = switch?.let { undoHomeSwitch(Actions(shell), it, ::labelOf) }
+                val left = switch?.let { undoHomeSwitch(Actions(shell, strictLocal = BuildConfig.LOCAL_ONLY), it, ::labelOf) }
                 book.record(
                     deviceId = key,
                     at = System.currentTimeMillis(),
@@ -728,7 +729,7 @@ class AdbDeviceSource(
     private suspend fun switchHome(deviceId: String, packageName: String, undoing: Long?, withService: Boolean): HistoryEntry {
         fireHomes -= deviceId
         val key = key(deviceId)
-        val actions = Actions(session(deviceId))
+        val actions = Actions(session(deviceId), strictLocal = BuildConfig.LOCAL_ONLY)
         val offered = setOfNotNull(packageName.takeIf { actions.mayTurnOn(it) })
         if (packageName in offered && fireOs(deviceId, actions.installed(FIRE_TV_LAUNCHER))) {
             return fireServiceHome(actions, packageName, withService, listedServiceLaunchers, ::labelOf) { previous ->
@@ -752,7 +753,7 @@ class AdbDeviceSource(
      */
     private suspend fun firstHomeServiceOff(deviceId: String, launcher: String, service: String, fromService: String?, undoing: Long): HistoryEntry {
         val label = labelOf(launcher)
-        val actions = Actions(session(deviceId))
+        val actions = Actions(session(deviceId), strictLocal = BuildConfig.LOCAL_ONLY)
         // The other's back on first, so a TV that refuses leaves everything as it was.
         fromService?.let { if (!actions.grant(it)) throw UiTextException(fireServiceNotOn(labelOf(it.substringBefore('/')))) }
         if (!actions.setService(service, false)) throw UiTextException(serviceStillOn(label))
@@ -788,26 +789,26 @@ class AdbDeviceSource(
         val system = Parsers.packages(shell.shell("pm list packages -s").output).map { it.name }.toSet()
         val disabled = Parsers.packages(shell.shell("pm list packages -d").output).map { it.name }.toSet()
         val nothing = UiText(R.string.data_no_home_to_switch_back)
-        if (fireOs(deviceId, FIRE_TV_LAUNCHER in system)) Actions(shell).fireServiceHolder(listedServiceLaunchers)?.let { held ->
+        if (fireOs(deviceId, FIRE_TV_LAUNCHER in system)) Actions(shell, strictLocal = BuildConfig.LOCAL_ONLY).fireServiceHolder(listedServiceLaunchers)?.let { held ->
             val (added, _) = held
             // Reverses the Make Home that turned the service on, so Restore leaves it alone.
             val home = undoing ?: book.entries(key).filter { it.action == Action.Home && it.undoneAt == null && it.firstHomeService != null && it.packageName == added }.maxByOrNull { it.id }?.id
-            return fireHomeBack(Actions(shell), held, ::labelOf) { to, previous ->
+            return fireHomeBack(Actions(shell, strictLocal = BuildConfig.LOCAL_ONLY), held, ::labelOf) { to, previous ->
                 book.record(key, System.currentTimeMillis(), Action.HomeBack, added, to?.let(::labelOf) ?: labelOf(FIRE_TV_LAUNCHER), Action.Home, home, previous)
             }
         }
-        val options = Actions(shell).homeOptions() ?: throw UiTextException(nothing)
+        val options = Actions(shell, strictLocal = BuildConfig.LOCAL_ONLY).homeOptions() ?: throw UiTextException(nothing)
         val added = options.current?.takeIf { it !in system } ?: throw UiTextException(nothing)
         val own = builtIns(system, disabled, options)
         val target = (if (pkg == added) homeBackTarget(added, book.entries(key), own) else pkg.takeIf { it in own }?.let { builtInTarget(it, book.entries(key)) })
             ?: throw UiTextException(nothing)
-        return when (val r = Actions(shell).homeBack(target.pkg, target.activity)) {
+        return when (val r = Actions(shell, strictLocal = BuildConfig.LOCAL_ONLY).homeBack(target.pkg, target.activity)) {
             is HomeResult.Switched -> {
                 // Off with Home: it would keep sending Home to [added]. Undo, a switch, turns it on again.
-                val service = added.takeIf { it in listedServiceLaunchers }?.let { Actions(shell).homeService(it) }?.takeIf { Actions(shell).serviceOn(it) }
-                val off = service?.let { Actions(shell).setService(it, false) }
+                val service = added.takeIf { it in listedServiceLaunchers }?.let { Actions(shell, strictLocal = BuildConfig.LOCAL_ONLY).homeService(it) }?.takeIf { Actions(shell, strictLocal = BuildConfig.LOCAL_ONLY).serviceOn(it) }
+                val off = service?.let { Actions(shell, strictLocal = BuildConfig.LOCAL_ONLY).setService(it, false) }
                 // Last: with its service still on, [added] could take Home straight back.
-                val left = Actions(shell).handOff(added, r.to)
+                val left = Actions(shell, strictLocal = BuildConfig.LOCAL_ONLY).handOff(added, r.to)
                 book.record(
                     deviceId = key,
                     at = System.currentTimeMillis(),
@@ -843,11 +844,11 @@ class AdbDeviceSource(
     override suspend fun openStore(deviceId: String, packageName: String): Boolean {
         // Only a launcher the list names: the Store link is the one thing this opens.
         if (packageName != PLAYER.pkg && SharedLists.launchers.none { it.pkg == packageName }) return false
-        return Actions(session(deviceId)).openStore(packageName)
+        return Actions(session(deviceId), strictLocal = BuildConfig.LOCAL_ONLY).openStore(packageName)
     }
 
     override suspend fun storeState(deviceId: String, packageName: String): StoreState {
-        val actions = Actions(session(deviceId))
+        val actions = Actions(session(deviceId), strictLocal = BuildConfig.LOCAL_ONLY)
         return when {
             actions.installed(packageName) -> StoreState.Installed
             actions.storeOnScreen() -> StoreState.InStore
@@ -869,7 +870,7 @@ class AdbDeviceSource(
         val key = key(deviceId)
         val target = book.restorable(key)
         val shell = session(deviceId)
-        val actions = Actions(shell)
+        val actions = Actions(shell, strictLocal = BuildConfig.LOCAL_ONLY)
         // `pm list packages` lists off apps too; an app it doesn't list isn't installed for the user.
         val listed = Parsers.packages(shell.shell("pm list packages").output).map { it.name }.toSet()
         val off = disabledPackages(deviceId)
@@ -899,7 +900,7 @@ class AdbDeviceSource(
         }
         for (pkg in plan.turnOff) run.step(app(pkg)) { act(deviceId, Action.Disable, pkg, undoing = book.openEnable(key, pkg)) }
         for (pkg in plan.remove) run.step(app(pkg)) {
-            TvReset(shell).remove(pkg)
+            TvReset(shell, strictLocal = BuildConfig.LOCAL_ONLY).remove(pkg)
             book.record(key, System.currentTimeMillis(), Action.Uninstall, pkg, labelOf(pkg), undo = null)
         }
         val tweaks = Tweaks(shell)
@@ -912,8 +913,8 @@ class AdbDeviceSource(
 
     override suspend fun resetPlan(deviceId: String): ResetPlan = busy(deviceId) {
         val shell = session(deviceId)
-        val scan = TvReset(shell).scan()
-        val options = Actions(shell).homeOptions()
+        val scan = TvReset(shell, strictLocal = BuildConfig.LOCAL_ONLY).scan()
+        val options = Actions(shell, strictLocal = BuildConfig.LOCAL_ONLY).homeOptions()
         val system = Parsers.packages(shell.shell("pm list packages -s").output).map { it.name }.toSet()
         val disabled = Parsers.packages(shell.shell("pm list packages -d").output).map { it.name }.toSet()
         val own = options?.let { builtIns(system, disabled, it) }.orEmpty()
@@ -921,7 +922,7 @@ class AdbDeviceSource(
         val added = options?.takeIf { it.default }?.current?.takeIf { it !in system }
         val to = added?.let { homeBackTarget(it, book.entries(key(deviceId)), own) }?.pkg?.takeIf { it in system } ?: own.firstOrNull()
         // Fire OS keeps Amazon's launcher the default; a launcher whose service is on holds Home instead.
-        val held = if (added == null && fireOs(deviceId, FIRE_TV_LAUNCHER in system)) Actions(shell).fireServiceHolder(listedServiceLaunchers)?.first else null
+        val held = if (added == null && fireOs(deviceId, FIRE_TV_LAUNCHER in system)) Actions(shell, strictLocal = BuildConfig.LOCAL_ONLY).fireServiceHolder(listedServiceLaunchers)?.first else null
         val tweaks = Tweaks(shell)
         suspend fun offDefault(tweak: Tweak) = tweaks.read(tweak).takeIf { TvSettings.offDefault(tweak, it) }
         ResetPlan(
@@ -943,7 +944,7 @@ class AdbDeviceSource(
         fireHomes -= deviceId
         val key = key(deviceId)
         val shell = session(deviceId)
-        val tv = TvReset(shell)
+        val tv = TvReset(shell, strictLocal = BuildConfig.LOCAL_ONLY)
         val failed = mutableListOf<ResetFailure>()
         // Each step goes into the entry as soon as it's done, so a reset cancelled or cut off part-way
         // still leaves Undo and Restore what it changed. On Try again that's the entry it continues.
@@ -975,7 +976,7 @@ class AdbDeviceSource(
             onProgress(ResetProgress(ResetPart.Home, 0, 1))
             try {
                 // Home moved but the service stayed on, or the hand-off to it didn't finish: Undo still needs the move.
-                resetHome(Actions(shell), h) { if (it.isNotEmpty()) note(it) }?.let { stuck ->
+                resetHome(Actions(shell, strictLocal = BuildConfig.LOCAL_ONLY), h) { if (it.isNotEmpty()) note(it) }?.let { stuck ->
                     failed += ResetFailure(ResetPart.Home, ResetApp(h.from, h.fromLabel), stuck)
                 }
             } catch (e: CancellationException) {
@@ -1040,8 +1041,8 @@ class AdbDeviceSource(
             ?: throw UiTextException(UiText(R.string.data_reset_already_undone))
         val p = entry.previous.orEmpty()
         val shell = session(deviceId)
-        val tv = TvReset(shell)
-        val actions = Actions(shell)
+        val tv = TvReset(shell, strictLocal = BuildConfig.LOCAL_ONLY)
+        val actions = Actions(shell, strictLocal = BuildConfig.LOCAL_ONLY)
         val errors = mutableListOf<UiText>()
         var homeLeft = false
         p[ResetRecord.TO]?.let { to ->
@@ -1200,7 +1201,7 @@ class AdbDeviceSource(
     private suspend fun fireHome(deviceId: String): String? {
         val session = session(deviceId)
         fireHomes[deviceId]?.takeIf { it.first === session }?.let { return it.second }
-        val actions = Actions(session)
+        val actions = Actions(session, strictLocal = BuildConfig.LOCAL_ONLY)
         val home = if (fireOs(deviceId, actions.installed(FIRE_TV_LAUNCHER))) actions.fireRemoteHome(listedServiceLaunchers) else null
         return home.also { fireHomes[deviceId] = session to it }
     }
@@ -1250,10 +1251,10 @@ class AdbDeviceSource(
     }
 
     override suspend fun openUpdates(deviceId: String) =
-        Remote(session(deviceId)).openUpdates(fireOs(deviceId, Actions(session(deviceId)).installed(FIRE_TV_LAUNCHER)))
+        Remote(session(deviceId)).openUpdates(fireOs(deviceId, Actions(session(deviceId), strictLocal = BuildConfig.LOCAL_ONLY).installed(FIRE_TV_LAUNCHER)))
 
     override suspend fun launch(deviceId: String, packageName: String) =
-        busy(deviceId, reread = true) { Actions(session(deviceId)).run(AdbAction.OPEN, packageName) is ActionResult.Done }
+        busy(deviceId, reread = true) { Actions(session(deviceId), strictLocal = BuildConfig.LOCAL_ONLY).run(AdbAction.OPEN, packageName) is ActionResult.Done }
 
     override suspend fun dock(deviceId: String): List<Docked> {
         restored.await()
@@ -1267,7 +1268,7 @@ class AdbDeviceSource(
 
     override suspend fun tweaks(deviceId: String): TvTweaks {
         val t = Tweaks(session(deviceId))
-        val fire = fireOs(deviceId, Actions(session(deviceId)).installed(FIRE_TV_LAUNCHER))
+        val fire = fireOs(deviceId, Actions(session(deviceId), strictLocal = BuildConfig.LOCAL_ONLY).installed(FIRE_TV_LAUNCHER))
         return TvSettings.tweaks(t.read(Tweak.PRIVATE_DNS), t.read(Tweak.ANIMATIONS), sdk(deviceId), fire)
     }
 

@@ -13,7 +13,7 @@ data class ResetScan(val turnOn: List<String>, val bringBack: List<String>, val 
  * Reset TV's reads and changes, on preinstalled apps only. App data and sign-ins stay throughout:
  * nothing here clears data.
  */
-class Reset(private val shell: AdbShell) {
+class Reset(private val shell: AdbShell, private val strictLocal: Boolean = false) {
 
     suspend fun scan(): ResetScan {
         val system = names("pm list packages -s")
@@ -32,7 +32,10 @@ class Reset(private val shell: AdbShell) {
     suspend fun turnOn(pkg: String) = exec("pm enable --user 0 ${checked(pkg)}") { "enabled" in it }
 
     /** Turns [pkg] off again, for Undo. */
-    suspend fun turnOff(pkg: String) = exec("pm disable-user --user 0 ${checked(pkg)}") { "disabled-user" in it }
+    suspend fun turnOff(pkg: String) {
+        guardDestructive(pkg)
+        exec("pm disable-user --user 0 ${checked(pkg)}") { "disabled-user" in it }
+    }
 
     /** Installs [pkg] again for this user from the copy still on the TV. */
     suspend fun bringBack(pkg: String) = exec("pm install-existing --user 0 ${checked(pkg)}") { "installed for user" in it }
@@ -42,7 +45,20 @@ class Reset(private val shell: AdbShell) {
      * Restore everything. The only `--user 0` uninstall Tellyscope runs, and only on apps Reset
      * itself brought back.
      */
-    suspend fun remove(pkg: String) = exec("pm uninstall -k --user 0 ${checked(pkg)}") { "Success" in it }
+    suspend fun remove(pkg: String) {
+        guardDestructive(pkg)
+        exec("pm uninstall -k --user 0 ${checked(pkg)}") { "Success" in it }
+    }
+
+    private suspend fun guardDestructive(pkg: String) {
+        checked(pkg)
+        if (!strictLocal) return
+        val home = Actions(shell, strictLocal = true).homePackages()
+            ?: throw IllegalStateException("Cannot verify the active launcher; no change made")
+        val why = Protected.reason(pkg, home, strictLocal = true)
+        check(why == null) { "Protected system package: $pkg ($why)" }
+        check(pkg in names("pm list packages -s")) { "Package is not a verified installed system app: $pkg" }
+    }
 
     private suspend fun names(command: String) = Parsers.packages(shell.shell(command).output).map { it.name }.toSet()
 

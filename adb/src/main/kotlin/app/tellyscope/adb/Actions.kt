@@ -36,7 +36,7 @@ data class HandOffFailed(val reason: String, val output: String)
  */
 data class HomeOptions(val current: String?, val others: Set<String>, val default: Boolean = true)
 
-class Actions(private val shell: AdbShell) {
+class Actions(private val shell: AdbShell, private val strictLocal: Boolean = false) {
 
     suspend fun run(action: Action, pkg: String): ActionResult {
         require(PACKAGE.matches(pkg)) { "not a package name: $pkg" } // it goes into a shell line
@@ -44,8 +44,8 @@ class Actions(private val shell: AdbShell) {
             // No launcher answer (no `cmd` before Android 7, or an error): we can't tell what's safe.
             val home = homePackages() ?: return ActionResult.Refused(ProtectedReason.UNKNOWN_HOME)
             // Only the name guard asks whether the user installed it; the live Home is refused unasked.
-            val why = Protected.reason(pkg, home)
-                ?.let { if (it == ProtectedReason.HOME_SCREEN && pkg !in home) Protected.reason(pkg, home, userApp = pkg in userPackages()) else it }
+            val why = Protected.reason(pkg, home, strictLocal = strictLocal)
+                ?.let { if (it == ProtectedReason.HOME_SCREEN && pkg !in home) Protected.reason(pkg, home, userApp = pkg in userPackages(), strictLocal = strictLocal) else it }
             why?.let { return ActionResult.Refused(it) }
         }
         return when (action) {
@@ -119,10 +119,10 @@ class Actions(private val shell: AdbShell) {
         val to = launchersIn(homes)[pkg] ?: return HomeResult.Failed("it has no home screen")
         // The old launcher is protected as the home screen and by name; once it isn't Home, that
         // guard has done its job. Any other reason still stands.
-        Protected.reason(old)?.takeIf { it != ProtectedReason.HOME_SCREEN }?.let { return HomeResult.Refused(it) }
-        if (old in userPackages()) {
+        Protected.reason(old, strictLocal = strictLocal)?.takeIf { it != ProtectedReason.HOME_SCREEN }?.let { return HomeResult.Refused(it) }
+        if (strictLocal || old in userPackages()) {
             if (setHome(to)) return HomeResult.Switched(from, to, kept = true)
-            return rollBack(from, HomeResult.Failed("the TV kept the home screen it has"))
+            return rollBack(from, HomeResult.Failed(if (strictLocal) "The TV kept its home screen; the stock launcher was not disabled" else "the TV kept the home screen it has"))
         }
         val checked = setHome(to)
         val priority = prioritiesIn(homes)
@@ -285,7 +285,7 @@ class Actions(private val shell: AdbShell) {
     private fun launchersIn(brief: String): Map<String, String> =
         activitiesIn(brief).filterNot { it.startsWith("android/") }
             .associateBy { it.substringBefore('/') }
-            .filterKeys { Protected.reason(it).let { r -> r == null || r == ProtectedReason.HOME_SCREEN } }
+            .filterKeys { Protected.reason(it, strictLocal = strictLocal).let { r -> r == null || r == ProtectedReason.HOME_SCREEN } }
 
     /** Each package's Home priority, from the `priority=` line `--brief` prints above its activity. */
     private fun prioritiesIn(brief: String): Map<String, Int> {
