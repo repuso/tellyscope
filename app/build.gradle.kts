@@ -2,6 +2,9 @@
 
 import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.HostTestBuilder
+import java.io.File
+import java.security.MessageDigest
+import java.util.HexFormat
 import java.util.zip.ZipFile
 import com.android.tools.r8.D8
 import com.android.tools.r8.D8Command
@@ -214,13 +217,13 @@ abstract class BundleLocalCatalogs : DefaultTask() {
                 else -> error("Unexpected catalog path: $path")
             }
             val source = root.resolve(path).canonicalFile
-            check(source.path.startsWith(root.path + java.io.File.separator) && source.isFile) {
+            check(source.path.startsWith(root.path + File.separator) && source.isFile) {
                 "Missing local catalog: $path; initialize the pinned vendor submodule first"
             }
             val bytes = source.readBytes()
-            val digest = java.security.MessageDigest.getInstance("SHA-1")
+            val digest = MessageDigest.getInstance("SHA-1")
             digest.update(("blob " + bytes.size + "\u0000").toByteArray(Charsets.UTF_8))
-            val actual = java.util.HexFormat.of().formatHex(digest.digest(bytes))
+            val actual = HexFormat.of().formatHex(digest.digest(bytes))
             check(actual == expected) { "Pinned Git blob mismatch: $path" }
             relative to bytes
         }
