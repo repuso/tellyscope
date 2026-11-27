@@ -1672,4 +1672,5 @@
     <string name="welcome_step_1">Turn on debugging on your TV. The next screen shows how for your brand.</string>
     <string name="welcome_step_2">Tellyscope finds the TV on your Wi-Fi.</string>
     <string name="welcome_step_3">Type the code the TV shows, or choose Allow when it asks.</string>
+    <string name="settings_local_catalog">Catalogs are bundled with this app. They cannot be updated or replaced online.</string>
 </resources>

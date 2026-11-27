@@ -1475,4 +1475,5 @@
     <string name="welcome_step_1">Включите отладку на телевизоре. На следующем экране показано, как это сделать для вашей марки.</string>
     <string name="welcome_step_2">Tellyscope найдет телевизор в вашей сети Wi-Fi.</string>
     <string name="welcome_step_3">Введите код с экрана телевизора или выберите «Разрешить», когда он спросит.</string>
+    <string name="settings_local_catalog">Списки встроены в приложение. Обновление и замена через интернет отключены.</string>
 </resources>

@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import app.tellyscope.data.RELEASES
 import app.tellyscope.data.sourceName
 import androidx.compose.ui.res.stringResource
+import app.tellyscope.BuildConfig
 import app.tellyscope.R
 import app.tellyscope.data.UiText
 import app.tellyscope.data.resolve
@@ -116,7 +117,7 @@ fun SettingsScreen(
     val browser = LocalUriHandler.current
     val context = LocalContext.current
     val open = { url: String -> runCatching { browser.openUri(url) }; Unit }
-    if (editing) SourceDialog(listSource, sourceCheck, onSave = onListSource, onDone = { editing = false }, onDismiss = { editing = false; onCancelSource() })
+    if (editing && !BuildConfig.LOCAL_ONLY) SourceDialog(listSource, sourceCheck, onSave = onListSource, onDone = { editing = false }, onDismiss = { editing = false; onCancelSource() })
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
@@ -165,6 +166,9 @@ fun SettingsScreen(
             }
             if (advanced) item {
                 AppCard {
+                    if (BuildConfig.LOCAL_ONLY) {
+                        Text(stringResource(R.string.settings_local_catalog), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+                    } else {
                     ListsFrom(listSource, onOpen = { open(CLEANYOURTV) })
                     HorizontalDivider(color = MaterialTheme.colorScheme.surface)
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -185,6 +189,7 @@ fun SettingsScreen(
                         trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     ) { Text(stringResource(R.string.settings_own_lists)) }
+                    }
                 }
             }
         }

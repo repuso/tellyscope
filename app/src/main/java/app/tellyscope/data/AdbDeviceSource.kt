@@ -129,7 +129,7 @@ class AdbDeviceSource(
     private val mine = MineBook(File(appContext.filesDir, "mine.tsv"))
     /** The keys each TV was seen to allow, so one allowed behind Tellyscope's back shows as new. */
     private val knownKeys = MineBook(File(appContext.filesDir, "known-keys.tsv"))
-    private val networkNames = NetworkNames()
+    private val networkNames = if (BuildConfig.LOCAL_ONLY) NetworkNames(resolve = { null }) else NetworkNames()
     /** Last label seen per package, so history entries read like the app list. */
     private val labels = ConcurrentHashMap<String, String>()
     /** Per TV, the session [fireHome] read on and the launcher it found. */
@@ -177,6 +177,39 @@ class AdbDeviceSource(
      * Whatever answers a retry must be the same TV ([sameTv]): another one that took the address or the
      * port is let go, and the saved TV stays offline.
      */
+    private fun allowsHost(host: String): Boolean = !BuildConfig.LOCAL_ONLY || LocalLanPolicy.allows(appContext, host)
+
+    private fun scanner() = LanScanner(KadbMdnsAndroid(appContext),
+        allowHost = ::allowsHost, resolveNames = !BuildConfig.LOCAL_ONLY)
+
+    private suspend fun connectAllowed(host: String, port: Int): AdbConnectResult =
+        if (allowsHost(host)) connector(host, port)
+        else AdbConnectResult.Unreachable("Address is not on the local Wi-Fi/Ethernet network")
+
+    private suspend fun localIdentity(result: AdbConnectResult, host: String, reconnect: Boolean): AdbConnectResult {
+        if (!BuildConfig.LOCAL_ONLY || result !is AdbConnectResult.Online) return result
+        val expected = keys[host] ?: saved[host]?.historyKey
+        if (reconnect && (expected == null || expected == host)) {
+            result.session.close()
+            return AdbConnectResult.Unreachable("TV identity unavailable; forget and add the TV explicitly")
+        }
+        val actual = try {
+            keyOf(result.session, host)
+        } catch (e: CancellationException) {
+            result.session.close()
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        if (actual == null || actual == host || (expected != null && expected != actual)) {
+            result.session.close()
+            return AdbConnectResult.Unreachable("TV identity unavailable or different")
+        }
+        // Record before handing a session to a link, not asynchronously after it starts.
+        keys[host] = actual
+        return result
+    }
+
     private fun link(host: String, port: Int, first: AdbConnectResult?, knownGood: Boolean, loggedOutAt: Long? = null) {
         var pending = first
         // What the link was made for: a later scan can put a Classic hit on this address.
@@ -185,11 +218,12 @@ class AdbDeviceSource(
             host, port, scope, knownGood = knownGood,
             open = { h, p ->
                 // The user picked [first] off the scan: that one is the TV they meant.
-                pending?.also { pending = null } ?: connector(h, p).let { r ->
-                    if (!wireless) r else sameTv(r, keys[host]) { keyOf(it, host) }
+                pending?.also { pending = null } ?: connectAllowed(h, p).let { r ->
+                    if (BuildConfig.LOCAL_ONLY) localIdentity(r, host, reconnect = true)
+                    else if (!wireless) r else sameTv(r, keys[host]) { keyOf(it, host) }
                 }
             },
-            findPort = { services[host]?.let { LanScanner(KadbMdnsAndroid(appContext)).connectPort(host, it) } },
+            findPort = { services[host]?.let { scanner().connectPort(host, it) } },
         )
         link.gate.profile.value = statsFor?.takeIf { it.first == host }?.second ?: StatsProfile.OTHER
         link.gate.paused.value = paused
@@ -215,7 +249,7 @@ class AdbDeviceSource(
                 if (st == AdbState.ONLINE) {
                     restoring -= host
                     // Read again on every connect: a new TV may have taken over a saved address.
-                    launch { readKey(host) }
+                    if (!BuildConfig.LOCAL_ONLY) launch { readKey(host) }
                 }
                 if (st == AdbState.ONLINE || st == AdbState.OFFLINE) remember(host)
             }
@@ -376,7 +410,8 @@ class AdbDeviceSource(
             !onLan() -> emit(ScanEvent.NoLan)
             onVpn() -> emit(ScanEvent.Vpn)
         }
-        LanScanner(KadbMdnsAndroid(appContext)).scan(hosts).collect { h ->
+        if (BuildConfig.LOCAL_ONLY && !onLan()) { emit(ScanEvent.Done); return@flow }
+        scanner().scan(hosts).collect { h ->
             if (h.kind == AdbHit.Kind.PAIRING) {
                 pairingPorts[h.host] = h.port
                 if (hits.containsKey(h.host)) return@collect
@@ -394,7 +429,7 @@ class AdbDeviceSource(
         emit(ScanEvent.Done)
     }
 
-    override suspend fun connect(hit: ScanHit): ConnectResult = when (val r = connector(hit.ip, hit.port)) {
+    override suspend fun connect(hit: ScanHit): ConnectResult = when (val r = localIdentity(connectAllowed(hit.ip, hit.port), hit.ip, reconnect = false)) {
         is AdbConnectResult.Online -> {
             hits[hit.ip] = hit
             // Added by IP:port, a wireless-debugging TV has no instance name from a scan to follow its port by; it keeps one in a prop.
@@ -420,12 +455,14 @@ class AdbDeviceSource(
     }
 
     override suspend fun pair(hit: ScanHit, code: String): ConnectResult {
+        if (!allowsHost(hit.ip)) return ConnectResult.Unreachable("Address is not on the local Wi-Fi/Ethernet network")
         // A port typed for add-by-IP, else the last one a scan saw; never the connect port.
         val hint = hit.port.takeIf { it != hits[hit.ip]?.port } ?: pairingPorts[hit.ip]
         val r = pairOnFreshPort(
             hint,
-            find = { LanScanner(KadbMdnsAndroid(appContext)).pairingPort(hit.ip) },
-            pair = { Connector.pair(hit.ip, it, code) },
+            find = { scanner().pairingPort(hit.ip) },
+            pair = { if (allowsHost(hit.ip)) Connector.pair(hit.ip, it, code)
+                else PairResult.Unreachable("Address is not on the local Wi-Fi/Ethernet network") },
         )
         when (r) {
             PairResult.Paired -> Unit

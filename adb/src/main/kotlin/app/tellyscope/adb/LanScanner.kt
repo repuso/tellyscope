@@ -55,6 +55,8 @@ class LanScanner(
     private val probeTimeout: Duration = 400.milliseconds,
     private val mdnsWindow: Duration = 3.seconds,
     private val parallelism: Int = 64,
+    private val allowHost: (String) -> Boolean = { true },
+    private val resolveNames: Boolean = true,
 ) {
     /** Emits each hit as soon as it answers; completes when the sweep and the mDNS window end. */
     fun scan(hosts: List<String>): Flow<ScanHit> = channelFlow {
@@ -67,7 +69,7 @@ class LanScanner(
         hosts.forEach { host ->
             launch(Dispatchers.IO) {
                 gate.withPermit {
-                    if (isOpen(host)) send(ScanHit(host, port, ScanHit.Kind.CLASSIC, reverseName(host)))
+                    if (allowHost(host) && isOpen(host)) send(ScanHit(host, port, ScanHit.Kind.CLASSIC, if (resolveNames) reverseName(host) else null))
                 }
             }
         }
@@ -80,7 +82,7 @@ class LanScanner(
             withTimeoutOrNull(mdnsWindow) {
                 mdns.state.collect { state ->
                     for (e in state.allDevices) {
-                        if (!seen.add(e.host to e.port)) continue
+                        if (!allowHost(e.host) || !seen.add(e.host to e.port)) continue
                         val kind = when (e.serviceType) {
                             MdnsServiceType.TLS_PAIRING -> ScanHit.Kind.PAIRING
                             MdnsServiceType.TLS_CONNECT -> ScanHit.Kind.WIRELESS
@@ -115,7 +117,7 @@ class LanScanner(
         withContext(Dispatchers.IO) { mdns.start() }
         return try {
             withTimeoutOrNull(mdnsWindow) {
-                mdns.state.mapNotNull { s -> s.allDevices.firstOrNull(match)?.port }.first()
+                mdns.state.mapNotNull { s -> s.allDevices.firstOrNull { allowHost(it.host) && match(it) }?.port }.first()
             }
         } finally {
             withContext(NonCancellable + Dispatchers.IO) { mdns.stop() }
