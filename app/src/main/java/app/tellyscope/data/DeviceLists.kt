@@ -306,6 +306,7 @@ class DeviceLists(
     /** The debloat list source, tellyscope-devices unless the user sets their own. [fetch] stays last, so it can trail. */
     constructor(dir: File, fetch: suspend (String) -> ByteArray = ::download) : this(dir, LISTS_BASE, null, fetch)
 
+    private val bundled = default == LOCAL_LISTS_BASE || default == LOCAL_DATA_BASE
     private val lock = Mutex()
     private var index: ListIndex? = null
     private val picks = File(dir, "picks.tsv")
@@ -319,7 +320,7 @@ class DeviceLists(
 
     /** The user's own source, or null for [default]. */
     @Synchronized
-    fun custom(): String? = sourceFile.takeIf { it.exists() }?.readText()?.trim()?.ifEmpty { null }
+    fun custom(): String? = if (bundled) null else sourceFile.takeIf { it.exists() }?.readText()?.trim()?.ifEmpty { null }
 
     /**
      * Points the lists at [url], or back at [default] with null. The new source must answer
@@ -329,6 +330,8 @@ class DeviceLists(
      * the files, the stored address and [index] change together, and [switched] runs with them.
      */
     suspend fun setSource(url: String?, switched: () -> Unit = {}): SourceResult = lock.withLock {
+        // The local build has no alternate catalog source, even if a stale preference exists.
+        if (bundled) return@withLock SourceResult.NotHttps
         val next = if (url == null) default else normalize(url) ?: return@withLock SourceResult.NotHttps
         val text = attempt { fetch(next + "index.json") }?.decodeToString()
         // Going back to the default always works, offline too: its lists load once online.
@@ -362,6 +365,7 @@ class DeviceLists(
             dir.mkdirs()
             val bytes = attempt { fetch(base + "index.json") }
             val fresh = bytes?.let(::checked)
+            if (bundled) return@withContext fresh?.takeIf { keys == null || it.signed }?.also { index = it }
             val cached = cachedIndex()
             when {
                 bytes == null || fresh == null -> cached
@@ -398,6 +402,7 @@ class DeviceLists(
 
     /** The cached index, its signature checked again, and only lists cached; for the moment before the network answers. */
     suspend fun cachedSnapshot(): Snapshot {
+        if (bundled) return snapshot()
         val index = lock.withLock { withContext(Dispatchers.IO) { cachedIndex() } }
         return Snapshot(index) { f -> withContext(Dispatchers.IO) { cached(f.file)?.takeIf { sha256(it) == f.sha256 } } }
     }
@@ -416,7 +421,7 @@ class DeviceLists(
         val keys = keys ?: return parseIndex(bytes.decodeToString())
         val parsed = parseIndex(signedBytes(bytes).decodeToString()) ?: return null
         val version = parsed.version ?: return parsed
-        return parsed.copy(signed = version >= floor() && verifyIndex(bytes, keys))
+        return parsed.copy(signed = (bundled || version >= floor()) && verifyIndex(bytes, keys))
     }
 
     /** The cached index, its signature checked again rather than remembered, so an edited cache isn't trusted. */
@@ -448,7 +453,7 @@ class DeviceLists(
      * once would queue one network timeout each behind [lock].
      */
     suspend fun logo(name: String): ByteArray? {
-        val known = index ?: withContext(Dispatchers.IO) { File(dir, "index.json").takeIf { it.exists() }?.readText()?.let(::parseIndex) }
+        val known = if (bundled) index() else index ?: withContext(Dispatchers.IO) { File(dir, "index.json").takeIf { it.exists() }?.readText()?.let(::parseIndex) }
         return known?.logos?.get(name)?.let { file(it.file, it.sha256, Png::ok) }
     }
 
@@ -462,6 +467,7 @@ class DeviceLists(
     private suspend fun file(path: String, sha: String, valid: (ByteArray) -> Boolean = { true }): ByteArray? = withContext(Dispatchers.IO) {
         val cache = cacheFile(path) ?: return@withContext null
         fun ok(b: ByteArray) = sha256(b) == sha && valid(b)
+        if (bundled) return@withContext attempt { fetch(base + path) }?.takeIf(::ok)
         cache.takeIf { it.exists() }?.readBytes()?.takeIf(::ok)
             ?: attempt { fetch(base + path) }?.takeIf(::ok)
                 ?.also { cache.parentFile?.mkdirs(); cache.writeBytes(it) }

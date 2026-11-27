@@ -7,6 +7,7 @@ import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
+import app.tellyscope.BuildConfig
 import app.tellyscope.R
 import app.tellyscope.adb.Access
 import app.tellyscope.adb.ActionResult
@@ -93,7 +94,7 @@ import app.tellyscope.adb.ScanHit as AdbHit
 class AdbDeviceSource(
     context: Context,
     private val connector: suspend (String, Int) -> AdbConnectResult = { h, p -> Connector.connect(h, p) },
-    fetch: suspend (String) -> ByteArray = ::download,
+    fetch: suspend (String) -> ByteArray = if (BuildConfig.LOCAL_ONLY) bundledCatalogFetch(context.applicationContext) else ::download,
 ) : DeviceSource {
     private val appContext = context.applicationContext
     /** Our text in the app's language now, for what's saved: History labels, names stored with data. */
@@ -142,9 +143,10 @@ class AdbDeviceSource(
     private val helperDex by lazy { appContext.assets.open("label-helper.jar").use { it.readBytes() } }
     private val appNames = AppNames(File(appContext.filesDir, "app-names"))
     private val lastStates = LastStateBook(File(appContext.filesDir, "last-state")) { it.text() }
-    private val lists = DeviceLists(File(appContext.filesDir, "lists"), fetch)
+    private val lists = if (BuildConfig.LOCAL_ONLY) DeviceLists(File(appContext.filesDir, "lists"), LOCAL_LISTS_BASE, null, fetch)
+        else DeviceLists(File(appContext.filesDir, "lists"), fetch)
     /** `data/`'s launcher, app name and streaming lists; never the user's source. */
-    private val data = DeviceLists(File(appContext.filesDir, "data"), DATA_BASE, DATA_KEYS, fetch)
+    private val data = DeviceLists(File(appContext.filesDir, "data"), if (BuildConfig.LOCAL_ONLY) LOCAL_DATA_BASE else DATA_BASE, DATA_KEYS, fetch)
     /** [historyKey] → the keep entries of that TV's list, once it has been looked up. */
     private val keep = ConcurrentHashMap<String, Set<String>>()
 
@@ -347,7 +349,9 @@ class AdbDeviceSource(
         awaitClose { cm.unregisterNetworkCallback(callback) }
     }
 
-    override suspend fun refreshListsOnNetwork() = callbackFlow {
+    override suspend fun refreshListsOnNetwork() {
+        if (BuildConfig.LOCAL_ONLY) return
+        callbackFlow {
         val cm = appContext.getSystemService(ConnectivityManager::class.java) ?: run { close(); return@callbackFlow }
         val callback = object : ConnectivityManager.NetworkCallback() {
             private var last: Network? = null
@@ -360,9 +364,10 @@ class AdbDeviceSource(
         }
         cm.registerDefaultNetworkCallback(callback)
         awaitClose { cm.unregisterNetworkCallback(callback) }
-    }.collect {
-        // Paused, [pause] refreshes on the way back.
-        if (!paused) withContext(Dispatchers.IO) { SharedLists.refresh() }
+        }.collect {
+            // Paused, [pause] refreshes on the way back.
+            if (!paused) withContext(Dispatchers.IO) { SharedLists.refresh() }
+        }
     }
 
     override fun scan(): Flow<ScanEvent> = flow {
@@ -487,7 +492,7 @@ class AdbDeviceSource(
         this.paused = paused
         links.values.forEach { it.gate.paused.value = paused }
         // Back in front: lists that couldn't be downloaded at launch get another go.
-        if (!paused) scope.launch(Dispatchers.IO) { SharedLists.refresh() }
+        if (!paused && !BuildConfig.LOCAL_ONLY) scope.launch(Dispatchers.IO) { SharedLists.refresh() }
     }
 
     override fun checking(deviceId: String): Flow<Boolean> {

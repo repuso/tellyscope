@@ -1,0 +1,3 @@
+[submodule "vendor/tellyscope-devices"]
+	path = vendor/tellyscope-devices
+	url = https://github.com/man15h/tellyscope-devices.git

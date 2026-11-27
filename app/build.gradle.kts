@@ -18,7 +18,7 @@ plugins {
  * uses it only to reach the platform's Conscrypt when pairing; these builds compile src/conscryptShim
  * instead, which Kadb finds by name and which pairs through the public SSLSockets (Android 12+).
  */
-val conscryptShimFlavors = setOf("play")
+val conscryptShimFlavors = setOf("play", "local")
 
 android {
     namespace = "app.tellyscope"
@@ -26,6 +26,7 @@ android {
 
     defaultConfig {
         applicationId = "app.tellyscope"
+        buildConfigField("boolean", "LOCAL_ONLY", "false")
         // 26 (Android 8.0): java.time and adaptive icons without desugaring, ~97% of
         // phones in use. Kadb needs 23; the TV side has its own floor (wireless debugging is 11+).
         minSdk = 26
@@ -63,6 +64,12 @@ android {
             dimension = "store"
             buildConfigField("boolean", "PLAY", "true")
         }
+        create("local") {
+            dimension = "store"
+            applicationId = "app.tellyscope.local"
+            buildConfigField("boolean", "PLAY", "true")
+            buildConfigField("boolean", "LOCAL_ONLY", "true")
+        }
         configureEach {
             val shim = name in conscryptShimFlavors
             buildConfigField("boolean", "CONSCRYPT_SHIM", "$shim")
@@ -70,6 +77,8 @@ android {
         }
     }
     conscryptShimFlavors.forEach { sourceSets[it].java.srcDir("src/conscryptShim/java") }
+    // Reuse the Play implementation: no GitHub update or APK downloader is compiled in.
+    sourceSets["local"].java.srcDir("src/play/java")
 
     // Only the languages Tellyscope is translated into: drops the ~80 other locales AndroidX and
     // Material ship (about 440 KB). A new values-xx/strings.xml adds its code here too.
@@ -182,7 +191,63 @@ val bundleChangelog by tasks.registering(BundleChangelog::class) {
     outputDir = layout.buildDirectory.dir("generated/changelog/assets")
 }
 
-/** Fails the build when a release APK grows past the 5 MB budget. CI's `build` and release.yml both assemble release. */
+/** Copies only the pinned Git blobs; no network access at build or runtime in this task. */
+abstract class BundleLocalCatalogs : DefaultTask() {
+    @get:InputFile abstract val manifest: RegularFileProperty
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val inputsToBundle: ConfigurableFileCollection
+    @get:Internal abstract val repoRoot: DirectoryProperty
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @TaskAction fun bundle() {
+        val root = repoRoot.get().asFile.canonicalFile
+        val entries = manifest.get().asFile.readLines().filter { it.isNotBlank() }.map { line ->
+            val fields = line.split('\t')
+            check(fields.size == 2) { "Malformed local catalog manifest" }
+            val (path, expected) = fields
+            check(expected.matches(Regex("[0-9a-f]{40}"))) { "Invalid Git blob hash: $path" }
+            check(path.split('/').all { it.matches(Regex("[A-Za-z0-9._-]+")) && it != "." && it != ".." }) { "Unsafe catalog path" }
+            val relative = when {
+                path.startsWith("data/") -> "catalogs/" + path
+                path.startsWith("vendor/tellyscope-devices/") -> "catalogs/devices/" + path.removePrefix("vendor/tellyscope-devices/")
+                else -> error("Unexpected catalog path: $path")
+            }
+            val source = root.resolve(path).canonicalFile
+            check(source.path.startsWith(root.path + java.io.File.separator) && source.isFile) {
+                "Missing local catalog: $path; initialize the pinned vendor submodule first"
+            }
+            val bytes = source.readBytes()
+            val digest = java.security.MessageDigest.getInstance("SHA-1")
+            digest.update(("blob " + bytes.size + "\u0000").toByteArray(Charsets.UTF_8))
+            val actual = java.util.HexFormat.of().formatHex(digest.digest(bytes))
+            check(actual == expected) { "Pinned Git blob mismatch: $path" }
+            relative to bytes
+        }
+        check(entries.map { it.first }.distinct().size == entries.size) { "Duplicate catalog paths" }
+        check(entries.any { it.first == "catalogs/data/index.json" } &&
+            entries.any { it.first == "catalogs/devices/index.json" }) { "Incomplete catalog manifest" }
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        out.mkdirs()
+        entries.forEach { (relative, bytes) ->
+            val target = out.resolve(relative)
+            target.parentFile.mkdirs()
+            target.writeBytes(bytes)
+        }
+    }
+}
+
+val bundleLocalCatalogs by tasks.registering(BundleLocalCatalogs::class) {
+    manifest = rootProject.layout.projectDirectory.file("tools/local-catalogs.git-blobs.tsv")
+    repoRoot = rootProject.layout.projectDirectory
+    inputsToBundle.from(rootProject.fileTree("data"), rootProject.fileTree("vendor/tellyscope-devices") {
+        include("index.json", "devices/**", "lists/**", "logos/**", "LICENSE", "NOTICE", "upstream.txt")
+    })
+    outputDir = layout.buildDirectory.dir("generated/localCatalogs/assets")
+}
+
+/** Fails the build when a release APK grows past its budget. CI's `build` and release.yml both assemble release. */
 abstract class CheckApkSize : DefaultTask() {
     @get:InputFiles abstract val apkDir: DirectoryProperty
     @get:Input abstract val maxBytes: Property<Long>
@@ -227,18 +292,25 @@ androidComponents {
     beforeVariants(selector().withFlavor("store" to "play")) { variant ->
         variant.hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.enable = false
     }
+    beforeVariants(selector().withFlavor("store" to "local")) { variant ->
+        // Existing app unit tests import GitHub-only classes; common-path tests run on github.
+        variant.hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.enable = false
+    }
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(dexLabelHelper, DexLabelHelper::outputDir)
         variant.sources.assets?.addGeneratedSourceDirectory(bundleChangelog, BundleChangelog::outputDir)
+        if (variant.flavorName == "local") {
+            variant.sources.assets?.addGeneratedSourceDirectory(bundleLocalCatalogs, BundleLocalCatalogs::outputDir)
+        }
     }
     onVariants(selector().withBuildType("release")) { variant ->
         val name = variant.name.replaceFirstChar { it.uppercase() }
         val sizeCheck = tasks.register<CheckApkSize>("check${name}ApkSize") {
             apkDir = variant.artifacts.get(SingleArtifact.APK)
-            maxBytes = 5_000_000L
+            maxBytes = if (variant.flavorName == "local") 12_000_000L else 5_000_000L
         }
         afterEvaluate { tasks.named("assemble$name") { finalizedBy(sizeCheck) } }
-        if (variant.flavorName == "play") {
+        if (variant.flavorName in setOf("play", "local")) {
             val apkCheck = tasks.register<CheckNoGitHubApi>("check${name}ApkNoGitHubApi") {
                 archives.from(variant.artifacts.get(SingleArtifact.APK))
             }
