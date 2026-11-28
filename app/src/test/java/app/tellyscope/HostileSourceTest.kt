@@ -43,7 +43,7 @@ class HostileSourceTest {
     @get:Rule val tmp = TemporaryFolder()
 
     private val ran = mutableListOf<String>()
-    private val actions = Actions { command -> ran += command; ShellResult("", 0) }
+    private val actions = Actions(shell = { command -> ran += command; ShellResult("", 0) })
 
     private fun sha256(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
 
