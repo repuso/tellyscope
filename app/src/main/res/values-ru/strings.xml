@@ -1476,4 +1476,12 @@
     <string name="welcome_step_2">Tellyscope найдет телевизор в вашей сети Wi-Fi.</string>
     <string name="welcome_step_3">Введите код с экрана телевизора или выберите «Разрешить», когда он спросит.</string>
     <string name="settings_local_catalog">Списки встроены в приложение. Обновление и замена через интернет отключены.</string>
+    <string name="local_read_only">Только чтение</string>
+    <string name="local_read_only_hint">Только мониторинг, без изменения телевизора. Включается при каждом запуске приложения.</string>
+    <string name="local_write_title">Разрешить изменения ТВ?</string>
+    <string name="local_write_warning">Будут разрешены управление приложениями, пульт и другие изменения ТВ. ADB переподключится. Включай только при необходимости.</string>
+    <string name="local_shell_title">Расширенный ADB-терминал</string>
+    <string name="local_shell_hint">Произвольные команды ADB до перезапуска приложения или отключения режима.</string>
+    <string name="local_shell_warning">Команды терминала могут повредить телевизор и обойти защиту системных пакетов. Включай только если понимаешь риск.</string>
+    <string name="local_allow">Включить</string>
 </resources>

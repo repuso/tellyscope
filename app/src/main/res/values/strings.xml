@@ -1673,4 +1673,12 @@
     <string name="welcome_step_2">Tellyscope finds the TV on your Wi-Fi.</string>
     <string name="welcome_step_3">Type the code the TV shows, or choose Allow when it asks.</string>
     <string name="settings_local_catalog">Catalogs are bundled with this app. They cannot be updated or replaced online.</string>
+    <string name="local_read_only">Read-only mode</string>
+    <string name="local_read_only_hint">Monitor only. No commands that change the TV. Enabled at each app start.</string>
+    <string name="local_write_title">Allow TV changes?</string>
+    <string name="local_write_warning">This permits app management, remote control and other changes on your TV. Existing ADB sessions reconnect. Enable only when needed.</string>
+    <string name="local_shell_title">Advanced ADB shell</string>
+    <string name="local_shell_hint">Allows arbitrary ADB commands until the app restarts or this is disabled.</string>
+    <string name="local_shell_warning">Shell commands can change or damage the TV and bypass app-level package protection. Only enable if you understand the risk.</string>
+    <string name="local_allow">Enable</string>
 </resources>

@@ -222,6 +222,7 @@ private fun Header(state: UiState, modifier: Modifier, onShell: (Offset) -> Unit
             Spacer(Modifier.width(8.dp))
             Button(
                 onClick = { onShell(center) },
+                enabled = !app.tellyscope.BuildConfig.LOCAL_ONLY || (!state.localReadOnly && state.localAdvancedShell),
                 modifier = Modifier.onGloballyPositioned { center = it.boundsInRoot().center },
                 // A terminal's colours: black in the light theme, white in the dark one, where black would vanish into the card.
                 colors = if (c.surface.luminance() < 0.5f) ButtonDefaults.buttonColors(Color.White, Color.Black)

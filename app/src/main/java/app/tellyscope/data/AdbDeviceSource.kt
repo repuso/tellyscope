@@ -34,6 +34,7 @@ import app.tellyscope.adb.HidDevice
 import app.tellyscope.adb.KeyHelper
 import app.tellyscope.adb.LabelHelper
 import app.tellyscope.adb.LanScanner
+import app.tellyscope.adb.LocalSafety
 import app.tellyscope.adb.NetworkStats
 import app.tellyscope.adb.Parsers
 import app.tellyscope.adb.Peripherals
@@ -100,6 +101,15 @@ class AdbDeviceSource(
     /** Our text in the app's language now, for what's saved: History labels, names stored with data. */
     private fun UiText.text(): String = this.resolve(appContext.resources)
     private val scope = CoroutineScope(SupervisorJob())
+    private val safety = LocalSafety()
+    private val readOnly get() = BuildConfig.LOCAL_ONLY && safety.readOnly
+
+    override fun setLocalSafety(readOnly: Boolean, advanced: Boolean) {
+        if (!BuildConfig.LOCAL_ONLY || !safety.set(readOnly, advanced)) return
+        closeRemote()
+        // Revoke the old session generation, stop running helpers, reconnect known online TVs.
+        links.values.forEach { if (it.session != null) it.connect() }
+    }
     private val links = ConcurrentHashMap<String, DeviceLink>()
     /** The TV on screen and its screen's refresh rates; every other TV reads at [StatsProfile.OTHER]. */
     @Volatile private var statsFor: Pair<String, StatsProfile>? = null
@@ -207,7 +217,7 @@ class AdbDeviceSource(
         }
         // Record before handing a session to a link, not asynchronously after it starts.
         keys[host] = actual
-        return result
+        return AdbConnectResult.Online(safety.wrap(result.session))
     }
 
     private fun link(host: String, port: Int, first: AdbConnectResult?, knownGood: Boolean, loggedOutAt: Long? = null) {
@@ -547,7 +557,7 @@ class AdbDeviceSource(
 
     override suspend fun apps(deviceId: String): List<AppInfo> {
         val session = session(deviceId)
-        val shell = BatchedShell.appList(session)
+        val shell = if (readOnly) session else BatchedShell.appList(session)
         val home = Actions(shell, strictLocal = BuildConfig.LOCAL_ONLY).homePackages()
         val homeOptions = Actions(shell, strictLocal = BuildConfig.LOCAL_ONLY).homeOptions()
         val system = Parsers.packages(shell.shell("pm list packages -s").output).map { it.name }.toSet()
@@ -561,7 +571,8 @@ class AdbDeviceSource(
         val listed = Parsers.packages(shell.shell("pm list packages --show-versioncode").output)
             .ifEmpty { Parsers.packages(shell.shell("pm list packages").output) }
         // Same key as history: a placeholder serial must not give two boxes one cache.
-        val names = appNames.names(key(deviceId), listed, LabelHelper(session, helperDex)::describe)
+        val names = if (readOnly) listed.associate { it.name to AppName(AppNames.fallback(it.name), null) }
+            else appNames.names(key(deviceId), listed, LabelHelper(session, helperDex)::describe)
         val keep = keep[key(deviceId)].orEmpty()
         // Fire OS keeps Amazon's launcher the default; a launcher whose service is on holds Home instead.
         val held = if (fireOs(deviceId, FIRE_TV_LAUNCHER in system)) Actions(shell, strictLocal = BuildConfig.LOCAL_ONLY).fireServiceHolder(listedServiceLaunchers)?.first else null
@@ -1208,6 +1219,7 @@ class AdbDeviceSource(
 
     /** One helper per link: a reconnect brings a new session, and the old helper went with the old one. */
     private suspend fun remote(deviceId: String): Remote {
+        if (readOnly) throw IOException("Read-only mode: remote control disabled")
         val session = session(deviceId)
         val keys = keyHelpers.compute(deviceId) { _, k ->
             if (k?.session === session) k else KeyHelper(session, helperDex).also { k?.close() }
@@ -1246,7 +1258,10 @@ class AdbDeviceSource(
 
     // An offline TV is a lost link to the terminal, which prints that rather than an error.
     override fun shell(deviceId: String): TvShell {
-        fun live() = links[deviceId]?.session ?: throw IOException("offline")
+        fun live(): AdbSession {
+            if (BuildConfig.LOCAL_ONLY) safety.requireAdvanced()
+            return links[deviceId]?.session ?: throw IOException("offline")
+        }
         return TvShell({ live().shell(it) }) { live().openShell() }
     }
 
@@ -1306,8 +1321,9 @@ class AdbDeviceSource(
     /** The fingerprint each TV's last prompt check found, null for none: [access] reuses it instead of checking again. */
     private val prompts = ConcurrentHashMap<String, Pair<Long, String?>>()
 
-    override suspend fun connectionRequest(deviceId: String) = ConnectionPrompt(session(deviceId)).pending()
-        .also { prompts[deviceId] = System.currentTimeMillis() to it?.fingerprint }
+    override suspend fun connectionRequest(deviceId: String) =
+        (if (readOnly) null else ConnectionPrompt(session(deviceId)).pending())
+            .also { prompts[deviceId] = System.currentTimeMillis() to it?.fingerprint }
 
     /**
      * Allow pressed from the app makes that key known, so it isn't flagged new. Only on a TV with a

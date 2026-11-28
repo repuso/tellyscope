@@ -111,9 +111,26 @@ fun SettingsScreen(
     sourceCheck: SourceCheck? = null,
     /** Cancel in the own-lists dialog, to stop a check still running. */
     onCancelSource: () -> Unit = {},
+    localReadOnly: Boolean = true,
+    localAdvancedShell: Boolean = false,
+    onLocalSafety: (Boolean, Boolean) -> Unit = { _, _ -> },
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
     var advanced by rememberSaveable { mutableStateOf(false) }
+    var safetyConfirm by remember { mutableStateOf(0) }
+    if (BuildConfig.LOCAL_ONLY && safetyConfirm != 0) {
+        AlertDialog(
+            onDismissRequest = { safetyConfirm = 0 },
+            title = { Text(stringResource(if (safetyConfirm == 1) R.string.local_write_title else R.string.local_shell_title)) },
+            text = { Text(stringResource(if (safetyConfirm == 1) R.string.local_write_warning else R.string.local_shell_warning)) },
+            confirmButton = { TextButton(onClick = {
+                val shell = safetyConfirm == 2
+                safetyConfirm = 0
+                onLocalSafety(false, shell)
+            }) { Text(stringResource(R.string.local_allow)) } },
+            dismissButton = { TextButton(onClick = { safetyConfirm = 0 }) { Text(stringResource(android.R.string.cancel)) } },
+        )
+    }
     val browser = LocalUriHandler.current
     val context = LocalContext.current
     val open = { url: String -> runCatching { browser.openUri(url) }; Unit }
@@ -136,6 +153,18 @@ fun SettingsScreen(
         ) {
             item {
                 AppCard {
+                    if (BuildConfig.LOCAL_ONLY) {
+                        SettingsRow(stringResource(R.string.local_read_only), stringResource(R.string.local_read_only_hint),
+                            Modifier.toggleable(localReadOnly, role = Role.Switch, onValueChange = { on ->
+                                if (on) onLocalSafety(true, false) else safetyConfirm = 1
+                            })) { Switch(checked = localReadOnly, onCheckedChange = null) }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.surface)
+                        SettingsRow(stringResource(R.string.local_shell_title), stringResource(R.string.local_shell_hint),
+                            Modifier.toggleable(localAdvancedShell, enabled = !localReadOnly, role = Role.Switch, onValueChange = { on ->
+                                if (on) safetyConfirm = 2 else onLocalSafety(false, false)
+                            })) { Switch(checked = localAdvancedShell, enabled = !localReadOnly, onCheckedChange = null) }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.surface)
+                    }
                     if (checkUpdates != null) SettingsRow(
                         stringResource(R.string.settings_check_updates),
                         stringResource(if (alphaBuild) R.string.settings_check_updates_alpha else R.string.settings_check_updates_release),

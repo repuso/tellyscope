@@ -33,6 +33,9 @@ import java.io.IOException
  * fast 2 s ([live]), medium 10 s ([network]), slow / on open ([apps]).
  */
 interface DeviceSource {
+    /** Local build safety settings. No effect on other implementations. */
+    fun setLocalSafety(readOnly: Boolean, advanced: Boolean) {}
+
     /** LAN sweep for 5555 plus mDNS for wireless debugging. Emits hits as they answer, then [ScanEvent.Done]. */
     fun scan(): Flow<ScanEvent>
 

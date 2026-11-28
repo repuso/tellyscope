@@ -309,7 +309,7 @@ fun TellyscopeApp(vm: TellyscopeViewModel) {
             vm.showStats(StatsProfile.ADVANCED)
             onDispose { vm.showStats(StatsProfile.OTHER) }
         }
-        AdvancedScreen(state, back = { advanced = false }, terminal = remember(state.selectedId) { vm.terminal() }, snackbar = snackbar)
+        AdvancedScreen(state, back = { advanced = false }, terminal = remember(state.selectedId, state.localReadOnly, state.localAdvancedShell) { vm.terminal() }, snackbar = snackbar)
     } else if (history) {
         BackHandler { history = false }
         // Seen on the way in, and again on the way out for changes made here, so ⋮ has no dot for them.
@@ -350,6 +350,9 @@ fun TellyscopeApp(vm: TellyscopeViewModel) {
             snackbar = snackbar,
             sourceCheck = state.sourceCheck,
             onCancelSource = vm::cancelListSource,
+            localReadOnly = state.localReadOnly,
+            localAdvancedShell = state.localAdvancedShell,
+            onLocalSafety = vm::setLocalSafety,
         )
     } else if (state.device.launcher != null) {
         BackHandler { vm.closeLauncherFlow() }

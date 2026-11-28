@@ -401,6 +401,8 @@ data class UiState(
     val sourceCheck: SourceCheck? = null,
     /** The every-30-minutes look at GitHub for a newer release; null when this build has none (screenshots, tests). */
     val checkUpdates: Boolean? = null,
+    val localReadOnly: Boolean = BuildConfig.LOCAL_ONLY,
+    val localAdvancedShell: Boolean = false,
     /** An alpha build, which checks every 5 minutes rather than every 30 minutes. */
     val alphaBuild: Boolean = false,
     /** A newer release to offer; cleared once the user answers. */
@@ -883,8 +885,18 @@ class TellyscopeViewModel(
 
     /** The selected TV's Shell. Its lines and recent commands stay while the app runs, so closing Shell and opening it again picks up where it was. */
     fun terminal(): ShellTerminal? {
+        if (BuildConfig.LOCAL_ONLY && (_state.value.localReadOnly || !_state.value.localAdvancedShell)) return null
         val id = _state.value.selectedId ?: return null
         return terminals.getOrPut(id) { ShellTerminal(source.shell(id), viewModelScope) }
+    }
+
+    fun setLocalSafety(readOnly: Boolean, advanced: Boolean) {
+        if (!BuildConfig.LOCAL_ONLY) return
+        val enableShell = advanced && !readOnly
+        source.setLocalSafety(readOnly, enableShell)
+        terminals.values.forEach(ShellTerminal::close)
+        terminals.clear()
+        _state.update { it.copy(localReadOnly = readOnly, localAdvancedShell = enableShell) }
     }
 
     override fun onCleared() {
