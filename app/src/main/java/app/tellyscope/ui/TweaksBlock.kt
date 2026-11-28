@@ -46,6 +46,7 @@ import app.tellyscope.data.resolve
 fun TweaksBlock(ui: DeviceUi, actions: DeviceActions) {
     val tweaks = ui.tweaks
     var askDns by rememberSaveable { mutableStateOf(false) }
+    var askDnsOff by rememberSaveable { mutableStateOf(false) }
     val dnsOn = tweaks?.dnsHost != null
     if (ui.busy in TWEAK_BUSY) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
     val dnsOk = tweaks?.dnsSupported != false
@@ -55,7 +56,9 @@ fun TweaksBlock(ui: DeviceUi, actions: DeviceActions) {
         dnsOn,
         enabled = tweaks != null && dnsOk && ui.busy == null,
     ) { on ->
-        if (on) askDns = true else actions.setDns(null)
+        if (on) askDns = true
+        else if (app.tellyscope.BuildConfig.LOCAL_ONLY) askDnsOff = true
+        else actions.setDns(null)
     }
     val fast = tweaks?.animationScale == TvSettings.FAST
     if (fastAnimationsShown(tweaks)) {
@@ -73,6 +76,13 @@ fun TweaksBlock(ui: DeviceUi, actions: DeviceActions) {
     )
     ButtonRow(Copy.SCREENSHOT_TITLE.resolve(), Copy.SCREENSHOT_TEXT.resolve(), Copy.SCREENSHOT_BUTTON.resolve(), enabled = ui.busy == null, actions.screenshot)
     if (askDns) DnsDialog(onDismiss = { askDns = false }) { host -> askDns = false; actions.setDns(host) }
+    if (askDnsOff) AlertDialog(
+        onDismissRequest = { askDnsOff = false },
+        title = { Text(stringResource(R.string.local_dns_off_title)) },
+        text = { Text(stringResource(R.string.local_dns_off_text)) },
+        confirmButton = { Button(onClick = { askDnsOff = false; actions.setDns(null) }) { Text(stringResource(R.string.local_confirm)) } },
+        dismissButton = { TextButton(onClick = { askDnsOff = false }) { Text(stringResource(R.string.screen_cancel)) } },
+    )
 }
 
 /** On Fire OS the row shows only while it's on, left from an older version, so it can be turned off (#356). */

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
@@ -92,6 +93,18 @@ fun ResetScreen(state: UiState, actions: ResetActions, snackbar: SnackbarHostSta
     val ui = state.device.reset ?: return
     val plan = ui.plan
     val maker = makerOf(device)
+    var confirmReset by remember { mutableStateOf(false) }
+    var retryReset by remember { mutableStateOf(false) }
+    if (confirmReset) AlertDialog(
+        onDismissRequest = { confirmReset = false },
+        title = { Text(stringResource(R.string.local_reset_confirm_title)) },
+        text = { Text(stringResource(R.string.local_reset_confirm_text)) },
+        confirmButton = { Button(onClick = {
+            confirmReset = false
+            if (retryReset) actions.retry() else actions.reset()
+        }) { Text(stringResource(R.string.local_confirm)) } },
+        dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(stringResource(R.string.screen_cancel)) } },
+    )
     RunBackHandler(ui.running != null, snackbar, Copy.RESET_STILL_RUNNING, actions.back)
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
@@ -120,12 +133,18 @@ fun ResetScreen(state: UiState, actions: ResetActions, snackbar: SnackbarHostSta
                         else {
                             TextButton(onClick = actions.back) { Text(stringResource(R.string.screen_done)) }
                             val again = if (ui.left != null) Copy.FINISH_RESET else Copy.tryAgain(ui.failed.singleOrNull()?.app?.label)
-                            Button(onClick = actions.retry) { Text(again.resolve()) }
+                            Button(onClick = {
+                                if (app.tellyscope.BuildConfig.LOCAL_ONLY) { retryReset = true; confirmReset = true }
+                                else actions.retry()
+                            }) { Text(again.resolve()) }
                         }
                     }
                     else -> {
                         TextButton(onClick = actions.back) { Text(stringResource(R.string.screen_cancel)) }
-                        Button(onClick = actions.reset) { Text(Copy.RESET_BUTTON.resolve()) }
+                        Button(onClick = {
+                            if (app.tellyscope.BuildConfig.LOCAL_ONLY) { retryReset = false; confirmReset = true }
+                            else actions.reset()
+                        }) { Text(Copy.RESET_BUTTON.resolve()) }
                     }
                 }
             }

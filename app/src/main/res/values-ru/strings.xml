@@ -1484,4 +1484,9 @@
     <string name="local_shell_hint">Произвольные команды ADB до перезапуска приложения или отключения режима.</string>
     <string name="local_shell_warning">Команды терминала могут повредить телевизор и обойти защиту системных пакетов. Включай только если понимаешь риск.</string>
     <string name="local_allow">Включить</string>
+    <string name="local_dns_off_title">Отключить частный DNS?</string>
+    <string name="local_dns_off_text">Телевизор вернётся к стандартным настройкам DNS. Это может изменить фильтрацию и доступность сети.</string>
+    <string name="local_reset_confirm_title">Выполнить показанный план сброса?</string>
+    <string name="local_reset_confirm_text">Будут изменены состояния приложений, лаунчер или настройки ТВ согласно плану. Некоторые изменения могут быть необратимыми. Проверь список.</string>
+    <string name="local_confirm">Подтвердить</string>
 </resources>

@@ -70,7 +70,9 @@ class Tweaks(private val session: AdbSession) {
         repeat(tries) { i ->
             // Android 9 on prints a network's provider as "PrivateDnsServerName: <host> " in its link properties.
             val lines = session.shell("dumpsys connectivity | grep -F ${shellQuote("PrivateDnsServerName: $host ")}").output.lines().filter { it.isNotBlank() }
-            if (lines.any { "ValidatedPrivateDnsAddresses: [" in it }) return true
+            if (lines.any { line ->
+                    Regex("ValidatedPrivateDnsAddresses: \\[([^\\]]+)\\]").find(line)?.groupValues?.get(1)?.isNotBlank() == true
+                }) return true
             if (lines.isNotEmpty()) named = true
             if (i < tries - 1) delay(wait)
         }

@@ -3,6 +3,9 @@
 package app.tellyscope.data
 
 import java.io.File
+import java.io.FileOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.net.URLDecoder
 import java.net.URLEncoder
 
@@ -15,7 +18,10 @@ class HistoryBook(private val file: File? = null) {
     private val entries = mutableListOf<HistoryEntry>()
 
     init {
-        file?.takeIf { it.exists() }?.readLines()?.forEach(::parse)
+        file?.takeIf { it.exists() }?.readLines()?.forEach { line ->
+            // Corrupt percent escapes or other malformed fields must not crash app startup.
+            runCatching { parse(line) }
+        }
     }
 
     /** Newest first. */
@@ -33,7 +39,7 @@ class HistoryBook(private val file: File? = null) {
         undoing: Long? = null,
         previous: Map<String, String?>? = null,
     ): HistoryEntry {
-        val undone = undoing?.let { id -> entries.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }
+        val undone = undoing?.let { id -> entries.indexOfFirst { it.id == id && it.deviceId == deviceId } }?.takeIf { it >= 0 }
         // Undoing a switch makes the old launcher Home again: a home change like any switch. Undoing
         // a first home only turns its service off; Home stays.
         val takesHome = action == Action.Home || action == Action.HomeBack ||
@@ -104,10 +110,16 @@ class HistoryBook(private val file: File? = null) {
             ) + listOfNotNull(e.previous?.let(::encode))
         }
         val tmp = File(f.path + ".tmp")
-        tmp.writeText(lines.joinToString("") { it.joinToString("\t") + "\n" })
-        if (!tmp.renameTo(f)) {
-            f.delete()
-            tmp.renameTo(f)
+        // Never delete the previous journal to make a rename succeed. A failed atomic move
+        // leaves that previous version intact and surfaces a write error to the caller.
+        try {
+            FileOutputStream(tmp).use { output ->
+                output.write(lines.joinToString("") { it.joinToString("\t") + "\n" }.toByteArray(Charsets.UTF_8))
+                output.fd.sync()
+            }
+            Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            tmp.delete()
         }
     }
 

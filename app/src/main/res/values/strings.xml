@@ -1681,4 +1681,9 @@
     <string name="local_shell_hint">Allows arbitrary ADB commands until the app restarts or this is disabled.</string>
     <string name="local_shell_warning">Shell commands can change or damage the TV and bypass app-level package protection. Only enable if you understand the risk.</string>
     <string name="local_allow">Enable</string>
+    <string name="local_dns_off_title">Disable private DNS?</string>
+    <string name="local_dns_off_text">The TV will return to its configured default DNS behavior. This can change network filtering and connectivity.</string>
+    <string name="local_reset_confirm_title">Apply the displayed reset plan?</string>
+    <string name="local_reset_confirm_text">This will change the TV's app states, launcher or settings as listed. Some changes may not be reversible. Check the plan first.</string>
+    <string name="local_confirm">Confirm</string>
 </resources>

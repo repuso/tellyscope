@@ -1302,7 +1302,7 @@ class AdbDeviceSource(
         val t = Tweaks(session(deviceId))
         val strictDns = tweak == Tweak.PRIVATE_DNS && values["private_dns_mode"] == "hostname"
         if (strictDns && (sdk(deviceId) ?: TvSettings.DNS_SDK) < TvSettings.DNS_SDK) throw UiTextException(TvSettings.DNS_TOO_OLD)
-        return applyTweak(t, tweak, values, strictDns) { label, previous ->
+        return applyTweak(t, tweak, values, strictDns, allowExternalProbe = !BuildConfig.LOCAL_ONLY) { label, previous ->
             book.record(
                 deviceId = key(deviceId),
                 at = System.currentTimeMillis(),
@@ -1790,13 +1790,15 @@ internal suspend fun applyTweak(
     tweak: Tweak,
     values: Map<String, String?>,
     strictDns: Boolean,
+    allowExternalProbe: Boolean = true,
     record: suspend (label: UiText, previous: Map<String, String?>) -> HistoryEntry,
 ): HistoryEntry {
     // Only the keys being written: Undo must not touch the ones this change left alone.
     val before = t.read(tweak).filterKeys { it in values }
     if (!t.write(tweak, values)) throw UiTextException(UiText(R.string.data_tweak_refused))
     // Strict mode works once the TV shows the provider validated; a lookup only when it doesn't show that.
-    val works = !strictDns || (values["private_dns_specifier"]?.let { t.dnsValidated(it) } ?: t.resolves())
+    val works = !strictDns || (values["private_dns_specifier"]?.let { t.dnsValidated(it) }
+        ?: (allowExternalProbe && t.resolves()))
     if (!works) {
         val restored = try {
             t.write(tweak, before)
