@@ -80,8 +80,7 @@ android {
         }
     }
     conscryptShimFlavors.forEach { sourceSets[it].java.srcDir("src/conscryptShim/java") }
-    // Reuse the Play implementation: no GitHub update or APK downloader is compiled in.
-    sourceSets["local"].java.srcDir("src/play/java")
+    // Local has its own compile-time stubs; no downloader or updater.
 
     // Only the languages Tellyscope is translated into: drops the ~80 other locales AndroidX and
     // Material ship (about 440 KB). A new values-xx/strings.xml adds its code here too.
