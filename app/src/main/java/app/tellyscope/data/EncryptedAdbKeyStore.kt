@@ -22,6 +22,8 @@ internal class EncryptedAdbKeyStore(
     private val alias: String = "tellyscope.local.adb.pem.v1",
 ) : KadbPrivateKeyStore {
     private val file = AtomicFile(path)
+    private fun hasCommittedFile() = file.baseFile.exists() || File(file.baseFile.path + ".bak").exists()
+    private fun hasStagedFile() = File(file.baseFile.path + ".new").exists()
 
     private fun store() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 
@@ -43,7 +45,11 @@ internal class EncryptedAdbKeyStore(
 
     @Synchronized
     override fun readPrivateKeyPem(): ByteArray? {
-        if (!file.exists()) return null
+        if (!hasCommittedFile()) {
+            // A previously created wrapping key without a committed file is not a fresh install.
+            if (store().containsAlias(alias) || hasStagedFile()) throw IOException("Encrypted ADB key file missing")
+            return null
+        }
         val encrypted = file.openRead().use {
             val out = java.io.ByteArrayOutputStream()
             val buffer = ByteArray(4096)
@@ -60,7 +66,7 @@ internal class EncryptedAdbKeyStore(
 
     @Synchronized
     override fun writePrivateKeyPemAtomic(privateKeyPem: ByteArray) {
-        val encrypted = PemEnvelope.encrypt(key(create = !file.exists()), privateKeyPem)
+        val encrypted = PemEnvelope.encrypt(key(create = !hasCommittedFile() && !hasStagedFile()), privateKeyPem)
         file.baseFile.parentFile?.mkdirs()
         val output = file.startWrite()
         try {
@@ -69,6 +75,13 @@ internal class EncryptedAdbKeyStore(
         } catch (e: Exception) {
             file.failWrite(output)
             throw e
+        }
+        // AtomicFile.finishWrite may log a filesystem failure rather than throw.
+        val verified = readPrivateKeyPem() ?: throw IOException("Encrypted ADB key was not persisted")
+        try {
+            if (!verified.contentEquals(privateKeyPem)) throw IOException("Encrypted ADB key verification failed")
+        } finally {
+            verified.fill(0)
         }
     }
 

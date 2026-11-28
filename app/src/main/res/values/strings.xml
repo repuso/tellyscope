@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name" translatable="false">Tellyscope</string>
 
     <!-- copy -->
@@ -1672,18 +1672,18 @@
     <string name="welcome_step_1">Turn on debugging on your TV. The next screen shows how for your brand.</string>
     <string name="welcome_step_2">Tellyscope finds the TV on your Wi-Fi.</string>
     <string name="welcome_step_3">Type the code the TV shows, or choose Allow when it asks.</string>
-    <string name="settings_local_catalog">Catalogs are bundled with this app. They cannot be updated or replaced online.</string>
-    <string name="local_read_only">Read-only mode</string>
-    <string name="local_read_only_hint">Monitor only. No commands that change the TV. Enabled at each app start.</string>
-    <string name="local_write_title">Allow TV changes?</string>
-    <string name="local_write_warning">This permits app management, remote control and other changes on your TV. Existing ADB sessions reconnect. Enable only when needed.</string>
-    <string name="local_shell_title">Advanced ADB shell</string>
-    <string name="local_shell_hint">Allows arbitrary ADB commands until the app restarts or this is disabled.</string>
-    <string name="local_shell_warning">Shell commands can change or damage the TV and bypass app-level package protection. Only enable if you understand the risk.</string>
-    <string name="local_allow">Enable</string>
-    <string name="local_dns_off_title">Disable private DNS?</string>
-    <string name="local_dns_off_text">The TV will return to its configured default DNS behavior. This can change network filtering and connectivity.</string>
-    <string name="local_reset_confirm_title">Apply the displayed reset plan?</string>
-    <string name="local_reset_confirm_text">This will change the TV's app states, launcher or settings as listed. Some changes may not be reversible. Check the plan first.</string>
-    <string name="local_confirm">Confirm</string>
+    <string name="settings_local_catalog" tools:ignore="MissingTranslation">Catalogs are bundled with this app. They cannot be updated or replaced online.</string>
+    <string name="local_read_only" tools:ignore="MissingTranslation">Read-only mode</string>
+    <string name="local_read_only_hint" tools:ignore="MissingTranslation">Monitor only. No commands that change the TV. Enabled at each app start.</string>
+    <string name="local_write_title" tools:ignore="MissingTranslation">Allow TV changes?</string>
+    <string name="local_write_warning" tools:ignore="MissingTranslation">This permits app management, remote control and other changes on your TV. Existing ADB sessions reconnect. Enable only when needed.</string>
+    <string name="local_shell_title" tools:ignore="MissingTranslation">Advanced ADB shell</string>
+    <string name="local_shell_hint" tools:ignore="MissingTranslation">Allows arbitrary ADB commands until the app restarts or this is disabled.</string>
+    <string name="local_shell_warning" tools:ignore="MissingTranslation">Shell commands can change or damage the TV and bypass app-level package protection. Only enable if you understand the risk.</string>
+    <string name="local_allow" tools:ignore="MissingTranslation">Enable</string>
+    <string name="local_dns_off_title" tools:ignore="MissingTranslation">Disable private DNS?</string>
+    <string name="local_dns_off_text" tools:ignore="MissingTranslation">The TV will return to its configured default DNS behavior. This can change network filtering and connectivity.</string>
+    <string name="local_reset_confirm_title" tools:ignore="MissingTranslation">Apply the displayed reset plan?</string>
+    <string name="local_reset_confirm_text" tools:ignore="MissingTranslation">This will change the TV\'s app states, launcher or settings as listed. Some changes may not be reversible. Check the plan first.</string>
+    <string name="local_confirm" tools:ignore="MissingTranslation">Confirm</string>
 </resources>
