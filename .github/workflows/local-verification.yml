@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: tellyscope-local-verification
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   verify:
@@ -33,6 +33,13 @@ jobs:
           cache-disabled: true
       - name: Build and verify local APK, run existing tests
         run: ./gradlew :adb:test :app:testGithubDebugUnitTest :app:assembleLocalDebug :app:lintLocalDebug --console=plain
+      - name: Upload local APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: tellyscope-local-apk
+          path: app/build/outputs/apk/local/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload diagnostics on failure
         if: failure()
         uses: actions/upload-artifact@v7
