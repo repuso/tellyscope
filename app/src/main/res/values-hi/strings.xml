@@ -1347,4 +1347,18 @@
     <string name="welcome_step_1">अपने TV पर डीबगिंग चालू करें। अगली स्क्रीन पर आपके ब्रैंड के हिसाब से तरीका दिखेगा।</string>
     <string name="welcome_step_2">Tellyscope आपके Wi-Fi पर TV ढूंढ लेता है।</string>
     <string name="welcome_step_3">TV पर दिख रहा कोड टाइप करें, या पूछे जाने पर \"अनुमति दें\" चुनें।</string>
+    <string name="settings_local_catalog">कैटलॉग ऐप में शामिल हैं। इन्हें इंटरनेट से अपडेट या बदला नहीं जा सकता।</string>
+    <string name="local_read_only">केवल पढ़ने का मोड</string>
+    <string name="local_read_only_hint">केवल निगरानी। टीवी में बदलाव करने वाले कमांड निषिद्ध हैं। ऐप शुरू होने पर यह मोड चालू रहता है।</string>
+    <string name="local_write_title">टीवी में बदलाव की अनुमति दें?</string>
+    <string name="local_write_warning">इससे ऐप प्रबंधन, रिमोट कंट्रोल और टीवी में अन्य बदलाव संभव होंगे। मौजूदा ADB सत्र फिर से कनेक्ट होंगे। केवल आवश्यकता होने पर चालू करें।</string>
+    <string name="local_shell_title">उन्नत ADB टर्मिनल</string>
+    <string name="local_shell_hint">ऐप दोबारा शुरू होने या इस विकल्प को बंद करने तक मनचाहे ADB कमांड की अनुमति देता है।</string>
+    <string name="local_shell_warning">टर्मिनल कमांड टीवी में बदलाव कर सकते हैं, उसे नुकसान पहुँचा सकते हैं और ऐप की पैकेज सुरक्षा को दरकिनार कर सकते हैं। जोखिम समझने पर ही चालू करें।</string>
+    <string name="local_allow">चालू करें</string>
+    <string name="local_dns_off_title">निजी DNS बंद करें?</string>
+    <string name="local_dns_off_text">टीवी अपनी निर्धारित डिफ़ॉल्ट DNS व्यवस्था पर लौट जाएगा। इससे नेटवर्क फ़िल्टरिंग और कनेक्टिविटी बदल सकती है।</string>
+    <string name="local_reset_confirm_title">दिखाई गई रीसेट योजना लागू करें?</string>
+    <string name="local_reset_confirm_text">सूची के अनुसार टीवी के ऐप की स्थितियाँ, लॉन्चर या सेटिंग बदलेंगी। कुछ बदलाव वापस नहीं लिए जा सकेंगे। पहले योजना जाँचें।</string>
+    <string name="local_confirm">पुष्टि करें</string>
 </resources>

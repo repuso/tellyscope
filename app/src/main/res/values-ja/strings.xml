@@ -1283,4 +1283,18 @@
     <string name="welcome_step_1">テレビでデバッグをオンにします。次の画面で、ブランドごとの手順を確認できます。</string>
     <string name="welcome_step_2">Tellyscope が Wi-Fi 上のテレビを見つけます。</string>
     <string name="welcome_step_3">テレビに表示されたコードを入力するか、確認画面で「許可」を選びます。</string>
+    <string name="settings_local_catalog">カタログはアプリに同梱されています。インターネット経由で更新または置換することはできません。</string>
+    <string name="local_read_only">読み取り専用モード</string>
+    <string name="local_read_only_hint">監視のみ。テレビを変更するコマンドは禁止されます。アプリ起動時に有効になります。</string>
+    <string name="local_write_title">テレビの変更を許可しますか？</string>
+    <string name="local_write_warning">アプリ管理、リモコン操作など、テレビへの変更が可能になります。既存の ADB セッションは再接続されます。必要な場合のみ有効にしてください。</string>
+    <string name="local_shell_title">高度な ADB ターミナル</string>
+    <string name="local_shell_hint">アプリを再起動するか、この設定を無効にするまで、任意の ADB コマンドを許可します。</string>
+    <string name="local_shell_warning">ターミナルのコマンドはテレビを変更・破損させたり、アプリのパッケージ保護を回避したりする可能性があります。リスクを理解した場合のみ有効にしてください。</string>
+    <string name="local_allow">有効にする</string>
+    <string name="local_dns_off_title">プライベート DNS を無効にしますか？</string>
+    <string name="local_dns_off_text">テレビは設定済みの既定の DNS 動作に戻ります。ネットワークのフィルタリングや接続状態が変わる可能性があります。</string>
+    <string name="local_reset_confirm_title">表示されたリセット計画を適用しますか？</string>
+    <string name="local_reset_confirm_text">一覧に従ってテレビのアプリの状態、ランチャー、設定が変更されます。一部の変更は元に戻せない場合があります。先に計画を確認してください。</string>
+    <string name="local_confirm">確認</string>
 </resources>

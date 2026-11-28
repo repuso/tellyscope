@@ -1635,5 +1635,19 @@
     <string name="welcome_step_1">Ative a depuração na sua TV. A próxima tela mostra como, para a sua marca.</string>
     <string name="welcome_step_2">O Tellyscope acha a TV no seu Wi-Fi.</string>
     <string name="welcome_step_3">Digite o código que a TV mostra, ou escolha Permitir quando ela pedir.</string>
+    <string name="settings_local_catalog">Os catálogos estão incluídos no aplicativo. Não podem ser atualizados nem substituídos pela internet.</string>
+    <string name="local_read_only">Modo somente leitura</string>
+    <string name="local_read_only_hint">Apenas monitoramento. Nenhum comando que altere a TV. Ativado a cada início do aplicativo.</string>
+    <string name="local_write_title">Permitir alterações na TV?</string>
+    <string name="local_write_warning">Permite gerenciar aplicativos, usar o controle remoto e fazer outras alterações na TV. As sessões ADB serão reconectadas. Ative apenas quando necessário.</string>
+    <string name="local_shell_title">Terminal ADB avançado</string>
+    <string name="local_shell_hint">Permite comandos ADB arbitrários até reiniciar o aplicativo ou desativar esta opção.</string>
+    <string name="local_shell_warning">Comandos do terminal podem alterar ou danificar a TV e contornar a proteção de pacotes do aplicativo. Ative apenas se compreender o risco.</string>
+    <string name="local_allow">Ativar</string>
+    <string name="local_dns_off_title">Desativar DNS privado?</string>
+    <string name="local_dns_off_text">A TV voltará ao comportamento padrão de DNS configurado. Isso pode alterar a filtragem e a conectividade da rede.</string>
+    <string name="local_reset_confirm_title">Aplicar o plano de restauração exibido?</string>
+    <string name="local_reset_confirm_text">Os estados dos aplicativos, o inicializador ou as configurações da TV serão alterados conforme a lista. Algumas alterações podem ser irreversíveis. Confira o plano primeiro.</string>
+    <string name="local_confirm">Confirmar</string>
 </resources>
 

@@ -1406,4 +1406,18 @@
     <string name="welcome_step_1">Activa la depuración en tu TV. La siguiente pantalla te muestra cómo hacerlo según tu marca.</string>
     <string name="welcome_step_2">Tellyscope encuentra la TV en tu red Wi-Fi.</string>
     <string name="welcome_step_3">Escribe el código que muestra la TV o elige Permitir cuando te lo pida.</string>
+    <string name="settings_local_catalog">Los catálogos están incluidos en la aplicación. No se pueden actualizar ni sustituir por Internet.</string>
+    <string name="local_read_only">Modo de solo lectura</string>
+    <string name="local_read_only_hint">Solo supervisión. No se permiten comandos que modifiquen el televisor. Se activa al iniciar la aplicación.</string>
+    <string name="local_write_title">¿Permitir cambios en el televisor?</string>
+    <string name="local_write_warning">Permite gestionar aplicaciones, usar el mando y realizar otros cambios en el televisor. Las sesiones ADB se volverán a conectar. Actívalo solo cuando sea necesario.</string>
+    <string name="local_shell_title">Terminal ADB avanzado</string>
+    <string name="local_shell_hint">Permite comandos ADB arbitrarios hasta reiniciar la aplicación o desactivar esta opción.</string>
+    <string name="local_shell_warning">Los comandos de terminal pueden modificar o dañar el televisor y eludir la protección de paquetes del programa. Actívalo solo si comprendes el riesgo.</string>
+    <string name="local_allow">Activar</string>
+    <string name="local_dns_off_title">¿Desactivar el DNS privado?</string>
+    <string name="local_dns_off_text">El televisor volverá a su configuración de DNS predeterminada. Esto puede cambiar el filtrado y la conectividad de la red.</string>
+    <string name="local_reset_confirm_title">¿Aplicar el plan de restablecimiento mostrado?</string>
+    <string name="local_reset_confirm_text">Se cambiarán los estados de las aplicaciones, el lanzador o los ajustes del televisor según la lista. Algunos cambios pueden ser irreversibles. Revisa primero el plan.</string>
+    <string name="local_confirm">Confirmar</string>
 </resources>

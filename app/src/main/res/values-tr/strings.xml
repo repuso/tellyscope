@@ -1353,4 +1353,18 @@
     <string name="welcome_step_1">TV\'nizde hata ayıklamayı açın. Sonraki ekran bunu markanız için nasıl yapacağınızı gösterir.</string>
     <string name="welcome_step_2">Tellyscope TV\'yi Wi-Fi ağınızda bulur.</string>
     <string name="welcome_step_3">TV\'nin gösterdiği kodu yazın ya da sorduğunda İzin ver\'i seçin.</string>
+    <string name="settings_local_catalog">Kataloglar uygulamaya dahildir. İnternet üzerinden güncellenemez veya değiştirilemez.</string>
+    <string name="local_read_only">Salt okunur mod</string>
+    <string name="local_read_only_hint">Yalnızca izleme. TV üzerinde değişiklik yapan komutlara izin verilmez. Uygulama her açıldığında etkinleşir.</string>
+    <string name="local_write_title">TV üzerinde değişikliklere izin verilsin mi?</string>
+    <string name="local_write_warning">Uygulama yönetimine, uzaktan kumandaya ve TV üzerindeki diğer değişikliklere izin verir. ADB oturumları yeniden bağlanır. Yalnızca gerektiğinde etkinleştirin.</string>
+    <string name="local_shell_title">Gelişmiş ADB terminali</string>
+    <string name="local_shell_hint">Uygulama yeniden başlatılana veya bu seçenek kapatılana kadar serbest ADB komutlarına izin verir.</string>
+    <string name="local_shell_warning">Terminal komutları TV üzerinde değişiklik yapabilir, zarar verebilir ve uygulamanın paket korumasını aşabilir. Yalnızca riski anlıyorsanız etkinleştirin.</string>
+    <string name="local_allow">Etkinleştir</string>
+    <string name="local_dns_off_title">Özel DNS kapatılsın mı?</string>
+    <string name="local_dns_off_text">TV yapılandırılmış varsayılan DNS davranışına döner. Bu, ağ filtrelemesini ve bağlantıyı değiştirebilir.</string>
+    <string name="local_reset_confirm_title">Gösterilen sıfırlama planı uygulansın mı?</string>
+    <string name="local_reset_confirm_text">TV uygulamalarının durumları, başlatıcı veya ayarlar listelendiği şekilde değiştirilecektir. Bazı değişiklikler geri alınamayabilir. Önce planı kontrol edin.</string>
+    <string name="local_confirm">Onayla</string>
 </resources>

@@ -1283,4 +1283,18 @@
     <string name="welcome_step_1">在电视上开启调试。下一个界面会显示适用于你的品牌的操作方法。</string>
     <string name="welcome_step_2">Tellyscope 会在你的 Wi-Fi 上找到电视。</string>
     <string name="welcome_step_3">输入电视上显示的代码，或在电视询问时选择“允许”。</string>
+    <string name="settings_local_catalog">目录已随应用内置，无法通过互联网更新或替换。</string>
+    <string name="local_read_only">只读模式</string>
+    <string name="local_read_only_hint">仅监控，不允许修改电视的命令。每次启动应用时自动启用。</string>
+    <string name="local_write_title">允许修改电视吗？</string>
+    <string name="local_write_warning">允许管理应用、遥控操作以及对电视进行其他修改。现有 ADB 会话将重新连接。仅在需要时启用。</string>
+    <string name="local_shell_title">高级 ADB 终端</string>
+    <string name="local_shell_hint">允许执行任意 ADB 命令，直至应用重启或关闭此选项。</string>
+    <string name="local_shell_warning">终端命令可能修改或损坏电视，并绕过应用的程序包保护。请仅在了解风险时启用。</string>
+    <string name="local_allow">启用</string>
+    <string name="local_dns_off_title">停用私人 DNS 吗？</string>
+    <string name="local_dns_off_text">电视将恢复为已配置的默认 DNS 行为。这可能改变网络过滤和连接状态。</string>
+    <string name="local_reset_confirm_title">应用显示的重置计划吗？</string>
+    <string name="local_reset_confirm_text">电视上的应用状态、启动器或设置将按列表修改。部分修改可能无法撤销。请先检查计划。</string>
+    <string name="local_confirm">确认</string>
 </resources>
