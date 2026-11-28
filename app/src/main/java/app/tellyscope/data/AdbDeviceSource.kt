@@ -160,8 +160,12 @@ class AdbDeviceSource(
     /** [historyKey] → the keep entries of that TV's list, once it has been looked up. */
     private val keep = ConcurrentHashMap<String, Set<String>>()
 
+    private val keyReady = if (BuildConfig.LOCAL_ONLY) runCatching {
+        Connector.init(EncryptedAdbKeyStore(File(appContext.noBackupFilesDir, "adbkey.enc")))
+    }.isSuccess else true
+
     init {
-        Connector.init(File(appContext.filesDir, "adbkey.pem"))
+        if (!BuildConfig.LOCAL_ONLY) Connector.init(File(appContext.filesDir, "adbkey.pem"))
         scope.launch(Dispatchers.IO) { SharedLists.load(data, lists) }
     }
 
@@ -193,7 +197,8 @@ class AdbDeviceSource(
         allowHost = ::allowsHost, resolveNames = !BuildConfig.LOCAL_ONLY)
 
     private suspend fun connectAllowed(host: String, port: Int): AdbConnectResult =
-        if (allowsHost(host)) connector(host, port)
+        if (!keyReady) AdbConnectResult.Unreachable("Encrypted ADB key is unavailable")
+        else if (allowsHost(host)) connector(host, port)
         else AdbConnectResult.Unreachable("Address is not on the local Wi-Fi/Ethernet network")
 
     private suspend fun localIdentity(result: AdbConnectResult, host: String, reconnect: Boolean): AdbConnectResult {
@@ -466,6 +471,7 @@ class AdbDeviceSource(
     }
 
     override suspend fun pair(hit: ScanHit, code: String): ConnectResult {
+        if (!keyReady) return ConnectResult.Unreachable("Encrypted ADB key is unavailable")
         if (!allowsHost(hit.ip)) return ConnectResult.Unreachable("Address is not on the local Wi-Fi/Ethernet network")
         // A port typed for add-by-IP, else the last one a scan saw; never the connect port.
         val hint = hit.port.takeIf { it != hits[hit.ip]?.port } ?: pairingPorts[hit.ip]
@@ -1384,7 +1390,7 @@ class AdbDeviceSource(
 
     @Volatile private var fingerprint: String? = null
 
-    override fun phoneFingerprint(): String? = fingerprint ?: Connector.fingerprint().also { fingerprint = it }
+    override fun phoneFingerprint(): String? = if (!keyReady) null else fingerprint ?: Connector.fingerprint().also { fingerprint = it }
 
     /** Every address this phone has now, so its own connection to the TV is recognised. */
     private fun phoneAddresses(): Set<String> = runCatching {

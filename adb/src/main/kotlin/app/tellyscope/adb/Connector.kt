@@ -4,6 +4,7 @@ package app.tellyscope.adb
 import com.flyfishxu.kadb.Kadb
 import com.flyfishxu.kadb.cert.KadbCert
 import com.flyfishxu.kadb.cert.KadbCertPolicy
+import com.flyfishxu.kadb.cert.KadbPrivateKeyStore
 import com.flyfishxu.kadb.cert.OkioFilePrivateKeyStore
 import com.flyfishxu.kadb.exception.AdbPairAuthException
 import com.flyfishxu.kadb.shell.AdbShellPacket
@@ -76,9 +77,13 @@ object Connector {
 
     fun init(keyFile: File) {
         keyFile.parentFile?.mkdirs()
+        init(OkioFilePrivateKeyStore(privateKeyPath = keyFile.absolutePath.toPath()), autoHeal = true)
+    }
+
+    fun init(store: KadbPrivateKeyStore, autoHeal: Boolean = false) {
         KadbCert.configure(
-            store = OkioFilePrivateKeyStore(privateKeyPath = keyFile.absolutePath.toPath()),
-            policy = KadbCertPolicy(),
+            store = store,
+            policy = KadbCertPolicy(autoHealInvalidPrivateKey = autoHeal),
             additionalPrivateKeysPem = emptyList(),
         )
         KadbCert.ensureReady()
